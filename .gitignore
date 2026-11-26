@@ -1,0 +1,13 @@
+# folders
+.vscode/
+bin/
+*/bin/
+assets/filtered/
+assets/raw/
+target/
+
+# files
+.DS_Store
+examples/**/*.wav
+
+#extensions

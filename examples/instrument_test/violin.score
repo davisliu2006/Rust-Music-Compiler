@@ -1,0 +1,12 @@
+instrument violin
+
+measure violin-1
+note 41 4
+note 42 4
+note 43 4
+note 44 4
+
+measure violin-2
+note 45 4 staccato
+note 45 4
+rest 2

@@ -1,0 +1,24 @@
+instrument piano
+
+measure piano-1
+note 41 4
+note 42 4
+note 43 4
+note 44 4
+
+measure piano-2
+note 45 4 staccato
+note 45 4
+rest 2
+
+measure piano-3
+sustain begin
+note 41 8; note 43 8; note 45 8; note 51 8
+sustain reset
+note 37 nat 8; note 42 8; note 45 8; note 47 8
+
+measure piano-4
+sustain reset
+note 41 2; snote 43; snote 45; snote 51
+rest 2
+sustain end

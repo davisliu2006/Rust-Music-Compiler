@@ -1,0 +1,10 @@
+measure chord
+tempo 120
+time 4 4
+key c major
+
+measure asc-1
+time 7 8
+
+measure s-end
+time 4 4

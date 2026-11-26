@@ -1,0 +1,77 @@
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::time::Instant;
+
+use clap::Parser;
+use music_compiler::{analyze, link, load, render_wav, DEFAULT_SAMPLE_RATE};
+
+#[derive(Parser, Debug)]
+#[command(name = "music_compiler", about = "Compile a score directory to audio")]
+struct Args {
+    /** Score directory containing main.score and part files. */
+    input: PathBuf,
+
+    /** Output WAV path (defaults to <input>/out.wav). */
+    #[arg(short = 'o', long = "out")]
+    out: Option<PathBuf>,
+
+    /** Sample bank directory. Default: <crate root>/assets/filtered. */
+    #[arg(long = "bank")]
+    bank: Option<PathBuf>
+}
+
+fn default_bank() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/filtered")
+}
+
+fn main() -> ExitCode {
+    let args = Args::parse();
+    let out = args
+        .out
+        .unwrap_or_else(|| args.input.join("out.wav"));
+    let bank = args.bank.unwrap_or_else(default_bank);
+    let started = Instant::now();
+
+    println!("Loading project...");
+    let project = match load(&args.input) {
+        Ok(project) => project,
+        Err(err) => {
+            eprintln!("Error: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    println!("Analyzing project...");
+    let linked = match link(project) {
+        Ok(linked) => linked,
+        Err(err) => {
+            eprintln!("Error: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let events = match analyze(linked) {
+        Ok(events) => events,
+        Err(err) => {
+            eprintln!("Error: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    println!("Rendering project...");
+    match render_wav(&events, &bank, &out, DEFAULT_SAMPLE_RATE) {
+        Ok(()) => {
+            println!(
+                "Compiled to {} ({} events in {:.2} seconds)",
+                out.display(),
+                events.events.len(),
+                started.elapsed().as_secs_f64()
+            );
+            ExitCode::SUCCESS
+        }
+        Err(err) => {
+            eprintln!("Error: {err}");
+            ExitCode::FAILURE
+        }
+    }
+}
