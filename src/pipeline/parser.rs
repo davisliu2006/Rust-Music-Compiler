@@ -59,10 +59,7 @@ fn parse_command(line: usize, tokens: &[&str]) -> Result<Command, ScoreError> {
         "rest" => parse_rest(line, args),
         "dynamic" => parse_dynamic(line, args),
         "sustain" => parse_sustain(line, args),
-        "repeat" => Err(err(
-            line,
-            "`repeat` is planned for a later version"
-        )),
+        "repeat" => parse_repeat(line, args),
         other => Err(err(line, format!("unknown command `{other}`")))
     }
 }
@@ -262,6 +259,19 @@ fn parse_sustain(line: usize, args: &[&str]) -> Result<Command, ScoreError> {
             action: SustainAction::End
         }),
         _ => Err(err(line, "usage: sustain <begin|reset|end>"))
+    }
+}
+
+fn parse_repeat(line: usize, args: &[&str]) -> Result<Command, ScoreError> {
+    match args {
+        [label] if is_measure_label(label) => Ok(Command::Repeat {
+            label: (*label).to_string()
+        }),
+        [_] => Err(err(
+            line,
+            "repeat label must be alphanumeric, `_`, or `-`"
+        )),
+        _ => Err(err(line, "usage: repeat <label>"))
     }
 }
 
@@ -624,10 +634,31 @@ measure 1
     }
 
     #[test]
-    fn rejects_repeat_for_now() {
-        let err = parse_str("repeat y\n").unwrap_err();
-        assert_eq!(err.line, Some(1));
-        assert!(err.message.contains("later"));
+    fn parses_repeat() {
+        let commands = parse_str("measure x\n    repeat y\n").unwrap();
+        assert_eq!(
+            commands,
+            vec![
+                SpannedCommand {
+                    line: 1,
+                    command: Command::Measure {
+                        label: Some("x".into())
+                    }
+                },
+                SpannedCommand {
+                    line: 2,
+                    command: Command::Repeat {
+                        label: "y".into()
+                    }
+                }
+            ]
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_repeat_labels() {
+        let err = parse_str("repeat verse.1\n").unwrap_err();
+        assert!(err.message.contains("repeat label must be"));
     }
 
     #[test]

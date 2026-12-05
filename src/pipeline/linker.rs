@@ -3,6 +3,7 @@
  * Converts a CommandProject to a MeasureProject.
  * Derives a unique block order from all score files, and builds
  * aligned per-file measure arrays.
+ * Expands repeats into a linear timeline.
  *
  * A block consists of a labeled measure followed by any number of unlabeled
  * measures. Measure order is derived from the relative order of blocks
@@ -14,7 +15,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use crate::pipeline::linker_helpers::{
-    link_err, measure_label, LabelRef, MeasureBlock, MeasureInBlock, MeasurePosition, PartBlocks
+    check_duplicate_labels, link_err, measure_label, LabelRef, MeasureBlock, MeasureInBlock,
+    MeasurePosition, PartBlocks
 };
 use crate::types::command::{Command, SpannedCommand};
 use crate::types::error::ScoreError;
@@ -65,11 +67,109 @@ pub fn link(project: CommandProject) -> Result<MeasureProject, ScoreError> {
         })
         .collect();
 
-    Ok(MeasureProject {
-        root,
-        main,
-        parts
-    })
+    expand_repeats(
+        &main_path,
+        MeasureProject {
+            root,
+            main,
+            parts
+        }
+    )
+}
+
+/**
+ * Expand repeats into a linear timeline.
+ */
+fn expand_repeats(
+    main_path: &Path,
+    mut project: MeasureProject
+) -> Result<MeasureProject, ScoreError> {
+    let n = project.main.len();
+    if n == 0 {
+        return Ok(project);
+    }
+
+    // build label to index map
+    let mut label_index: HashMap<&str, usize> = HashMap::new();
+    for (index, measure) in project.main.iter().enumerate() {
+        if !measure.label.is_empty() {
+            label_index.entry(measure.label.as_str()).or_insert(index);
+        }
+    }
+
+    let mut repeat_at: Vec<Option<(usize, usize)>> = vec![None; n];
+    let mut has_repeat = false;
+    for (index, measure) in project.main.iter().enumerate() {
+        // scan for repeats
+        let mut found: Option<(String, usize)> = None;
+        for spanned in &measure.commands {
+            if let Command::Repeat { label } = &spanned.command {
+                if found.is_some() {
+                    return Err(link_err(
+                        Some(main_path),
+                        Some(spanned.line),
+                        "measure may contain at most one `repeat`"
+                    ));
+                }
+                found = Some((label.clone(), spanned.line));
+            }
+        }
+        // resolve repeat
+        if let Some((label, line)) = found {
+            has_repeat = true;
+            let Some(&target) = label_index.get(label.as_str()) else {
+                return Err(link_err(
+                    Some(main_path),
+                    Some(line),
+                    format!("repeat target `{label}` does not exist")
+                ));
+            };
+            if target > index {
+                return Err(link_err(
+                    Some(main_path),
+                    Some(line),
+                    format!("repeat target `{label}` must precede the `repeat`")
+                ));
+            }
+            repeat_at[index] = Some((target, line));
+        }
+    }
+
+    // no repeats, return project as is
+    if !has_repeat {
+        return Ok(project);
+    }
+
+    // construct timeline with expanded repeats
+    let mut playback = Vec::new();
+    let mut taken: HashSet<usize> = HashSet::new();
+    let mut i = 0usize;
+    while i < n {
+        playback.push(i);
+        if let Some((target, _)) = repeat_at[i] {
+            if taken.insert(i) {
+                i = target;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    // convert timeline to measures
+    let splice = |measures: &[Measure]| -> Vec<Measure> {
+        playback.iter().map(|&idx| measures[idx].clone()).collect()
+    };
+    project.main = splice(&project.main);
+    for part in &mut project.parts {
+        part.measures = splice(&part.measures);
+    }
+    // remove repeats from main
+    for measure in &mut project.main {
+        measure
+            .commands
+            .retain(|spanned| !matches!(spanned.command, Command::Repeat { .. }));
+    }
+
+    Ok(project)
 }
 
 /**
@@ -240,26 +340,6 @@ fn expand_timeline(
         }
     }
     timeline
-}
-
-fn check_duplicate_labels(
-    blocks: &[MeasureBlock],
-    path: Option<&Path>
-) -> Result<(), ScoreError> {
-    let mut seen: HashMap<&str, usize> = HashMap::new();
-    for block in blocks {
-        if let Some(prev_line) = seen.insert(block.label.as_str(), block.line) {
-            return Err(link_err(
-                path,
-                Some(block.line),
-                format!(
-                    "duplicate measure label `{}` (first seen on line {prev_line})",
-                    block.label
-                )
-            ));
-        }
-    }
-    Ok(())
 }
 
 /**
@@ -648,5 +728,81 @@ mod tests {
     fn rejects_empty_project_measures() {
         let err = link(project_with(vec![], vec![])).unwrap_err();
         assert!(err.message.contains("at least one measure"));
+    }
+
+    fn repeat(line: usize, label: &str) -> SpannedCommand {
+        spanned(
+            line,
+            Command::Repeat {
+                label: label.into()
+            }
+        )
+    }
+
+    #[test]
+    fn expands_repeat_once_then_continues() {
+        // Timeline a, b(repeat a), c → a, b, a, b, c
+        let main = vec![
+            labeled(1, "a"),
+            labeled(2, "b"),
+            repeat(3, "a"),
+            labeled(4, "c")
+        ];
+        let piano = part(
+            "piano",
+            vec![
+                labeled(1, "a"),
+                note(2),
+                labeled(3, "b"),
+                rest(4),
+                labeled(5, "c"),
+                note(6)
+            ]
+        );
+
+        let linked = link(project_with(main, vec![piano])).unwrap();
+        let labels: Vec<_> = linked.main.iter().map(|m| m.label.as_str()).collect();
+        assert_eq!(labels, vec!["a", "b", "a", "b", "c"]);
+        assert!(linked
+            .main
+            .iter()
+            .all(|m| m
+                .commands
+                .iter()
+                .all(|c| !matches!(c.command, Command::Repeat { .. }))));
+
+        let piano_ms = &linked.parts[0].measures;
+        assert_eq!(piano_ms.len(), 5);
+        assert_eq!(piano_ms[0].commands, vec![note(2)]);
+        assert_eq!(piano_ms[1].commands, vec![rest(4)]);
+        assert_eq!(piano_ms[2].commands, vec![note(2)]);
+        assert_eq!(piano_ms[3].commands, vec![rest(4)]);
+        assert_eq!(piano_ms[4].commands, vec![note(6)]);
+    }
+
+    #[test]
+    fn rejects_unknown_repeat_target() {
+        let main = vec![labeled(1, "a"), labeled(2, "b"), repeat(3, "missing")];
+        let err = link(project_with(main, vec![])).unwrap_err();
+        assert!(err.message.contains("does not exist"));
+    }
+
+    #[test]
+    fn rejects_forward_repeat_target() {
+        let main = vec![labeled(1, "a"), repeat(2, "b"), labeled(3, "b")];
+        let err = link(project_with(main, vec![])).unwrap_err();
+        assert!(err.message.contains("must precede"));
+    }
+
+    #[test]
+    fn rejects_multiple_repeats_in_one_measure() {
+        let main = vec![
+            labeled(1, "a"),
+            labeled(2, "b"),
+            repeat(3, "a"),
+            repeat(4, "a")
+        ];
+        let err = link(project_with(main, vec![])).unwrap_err();
+        assert!(err.message.contains("at most one"));
     }
 }

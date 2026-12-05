@@ -2,6 +2,7 @@
  * Internal types and helpers used by the linker.
  */
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use crate::types::command::SpannedCommand;
@@ -64,4 +65,24 @@ pub(crate) fn link_err(
     message: impl Into<String>
 ) -> ScoreError {
     ScoreError::new(path, line, message)
+}
+
+pub(crate) fn check_duplicate_labels(
+    blocks: &[MeasureBlock],
+    path: Option<&Path>
+) -> Result<(), ScoreError> {
+    let mut seen: HashMap<&str, usize> = HashMap::new();
+    for block in blocks {
+        if let Some(prev_line) = seen.insert(block.label.as_str(), block.line) {
+            return Err(link_err(
+                path,
+                Some(block.line),
+                format!(
+                    "duplicate measure label `{}` (first seen on line {prev_line})",
+                    block.label
+                )
+            ));
+        }
+    }
+    Ok(())
 }

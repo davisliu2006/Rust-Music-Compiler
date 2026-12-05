@@ -4,21 +4,21 @@ measure chord
 note 41 2; snote 43; snote 45
 rest 2
 
-measure asc-1
+measure s-start
 dynamic p fade
 note 41 8; note 42 8; note 43 8; note 44 8
 note 45 8; note 46 8; note 47 8
 
-measure asc-2
+measure
 note 51 8; note 52 8; note 53 8; note 54 8
 note 55 8; note 56 8; note 57 8
 
-measure desc-1
+measure
 dynamic f fade
 note 61 8; note 57 8; note 56 8; note 55 8
 note 54 8; note 53 8; note 52 8
 
-measure desc-2
+measure
 note 51 8; note 47 8; note 46 8; note 45 8
 note 44 8; note 43 8; note 42 8
 
@@ -27,13 +27,13 @@ dynamic p
 note 41 2.
 rest 4
 
-measure cad-1
+measure cad-start
 dynamic mf
 note 43 4; snote 45; snote 51
 note 44 4; snote 46; snote 51
 note 43 4; snote 45; snote 51
 note 42 4; snote 44; snote 45; snote 47
 
-measure cad-2
+measure
 note 43 2.; snote 45; snote 51
 rest 4

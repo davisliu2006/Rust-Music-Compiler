@@ -133,7 +133,8 @@ fn validate_main(path: &Path, commands: &[SpannedCommand]) -> Result<(), ScoreEr
             Command::Measure { .. }
             | Command::Tempo { .. }
             | Command::Time { .. }
-            | Command::Key { .. } => {}
+            | Command::Key { .. }
+            | Command::Repeat { .. } => {}
         }
     }
     Ok(())
@@ -171,7 +172,10 @@ fn take_instrument(path: &Path, commands: &mut Vec<SpannedCommand>) -> Result<St
         }
         if matches!(
             spanned.command,
-            Command::Tempo { .. } | Command::Time { .. } | Command::Key { .. }
+            Command::Tempo { .. }
+                | Command::Time { .. }
+                | Command::Key { .. }
+                | Command::Repeat { .. }
         ) {
             return Err(ScoreError::new(
                 Some(path),
@@ -284,6 +288,49 @@ measure 1
         write(&root, "piano.score", "measure 1\nrest 4\n");
         let err = load(&root).unwrap_err();
         assert!(err.message.contains("must start with `instrument`"));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn rejects_repeat_in_part() {
+        let root = temp_root("part_repeat");
+        write(&root, "main.score", "measure 1\ntempo 120\ntime 4 4\nkey c major\n");
+        write(
+            &root,
+            "piano.score",
+            "\
+instrument piano
+measure 1
+    repeat 1
+    rest 4
+"
+        );
+        let err = load(&root).unwrap_err();
+        assert!(err.message.contains("cannot contain repeat"));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn allows_repeat_in_main() {
+        let root = temp_root("main_repeat");
+        write(
+            &root,
+            "main.score",
+            "\
+measure 1
+    tempo 120
+    time 4 4
+    key c major
+measure 2
+    repeat 1
+"
+        );
+        write(&root, "piano.score", "instrument piano\nmeasure 1\nrest 1\nmeasure 2\nrest 1\n");
+        let project = load(&root).unwrap();
+        assert!(project.main.iter().any(|c| matches!(
+            c.command,
+            Command::Repeat { .. }
+        )));
         fs::remove_dir_all(&root).unwrap();
     }
 }

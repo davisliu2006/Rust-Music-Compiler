@@ -1,5 +1,5 @@
 /*!
- * Per-instrument render paramaters.
+ * Per-instrument-class render paramaters.
  */
 
 /**
@@ -12,6 +12,27 @@ pub const DEFAULT_FADE_SECS: f64 = 0.01;
  */
 pub const DAMPER_FADE_SECS: f64 = 0.1;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InstrumentClass {
+    Keyboard,
+    Strings,
+    Woodwinds,
+    Brass
+}
+
+/**
+ * Map an instrument name to its class.
+ */
+pub fn instrument_class(instrument: &str) -> Option<InstrumentClass> {
+    Some(match instrument {
+        "piano" => InstrumentClass::Keyboard,
+        "violin" | "viola" | "cello" => InstrumentClass::Strings,
+        "flute" | "clarinet" | "oboe" | "saxaphone" => InstrumentClass::Woodwinds,
+        "trumpet" | "trombone" | "horn" | "tuba" => InstrumentClass::Brass,
+        _ => return None
+    })
+}
+
 /**
  * Staccato body (full level) and fade lengths in seconds.
  */
@@ -21,25 +42,27 @@ pub struct StaccatoParams {
     pub fade_secs: f64
 }
 
-const DEFAULT_STACCATO: StaccatoParams = StaccatoParams {
-    body_secs: 0.1,
-    fade_secs: 0.1
-};
-
 /**
- * Staccato timings for a score instrument name.
+ * Staccato timings by instrument.
  */
 pub fn staccato_params(instrument: &str) -> StaccatoParams {
-    match instrument {
-        "piano" => StaccatoParams {
+    match instrument_class(instrument) {
+        Some(InstrumentClass::Keyboard) => StaccatoParams {
             body_secs: 0.1,
             fade_secs: 0.1
         },
-        "violin" | "viola" => StaccatoParams {
+        Some(InstrumentClass::Strings) => StaccatoParams {
             body_secs: 0.2,
             fade_secs: 0.1
         },
-        _ => DEFAULT_STACCATO
+        Some(InstrumentClass::Woodwinds) | Some(InstrumentClass::Brass) => StaccatoParams {
+            body_secs: 0.1,
+            fade_secs: 0.1
+        },
+        None => StaccatoParams {
+            body_secs: 0.1,
+            fade_secs: 0.1
+        }
     }
 }
 
@@ -47,5 +70,8 @@ pub fn staccato_params(instrument: &str) -> StaccatoParams {
  * Struck instruments ignore velocity fades within notes.
  */
 pub fn uses_constant_velocity(instrument: &str) -> bool {
-    instrument == "piano"
+    matches!(
+        instrument_class(instrument),
+        Some(InstrumentClass::Keyboard)
+    )
 }

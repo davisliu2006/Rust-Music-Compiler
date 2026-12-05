@@ -8,7 +8,6 @@
  * and track dynamics, articulation, and sustain.
  */
 
-use std::collections::HashMap;
 use std::path::Path;
 
 use crate::types::command::{
@@ -279,7 +278,6 @@ fn analyze_measure(
     last_dynamic_line: &mut Option<usize>
 ) -> Result<(), ScoreError> {
     let mut open: Option<OpenNote> = None;
-    let mut accidentals: HashMap<u8, Modifier> = HashMap::new();
     let mut beat = 0.0;
 
     if measure.kind == MeasureKind::WholeRest {
@@ -341,14 +339,7 @@ fn analyze_measure(
             } => {
                 flush_note(open.take(), events, *level, fade, pedal, meta.bpm)?;
 
-                let midi = resolve_midi(
-                    path,
-                    spanned.line,
-                    *pitch,
-                    *modifier,
-                    &mut accidentals,
-                    meta.key
-                )?;
+                let midi = resolve_midi(path, spanned.line, *pitch, *modifier, meta.key)?;
                 let dur_beats = frac_to_beats(*dur);
 
                 open = Some(OpenNote {
@@ -372,14 +363,7 @@ fn analyze_measure(
                         "snote has no preceding note"
                     ));
                 };
-                let midi = resolve_midi(
-                    path,
-                    spanned.line,
-                    *pitch,
-                    *modifier,
-                    &mut accidentals,
-                    meta.key
-                )?;
+                let midi = resolve_midi(path, spanned.line, *pitch, *modifier, meta.key)?;
                 note.voices.push(OpenVoice {
                     midi,
                     line: spanned.line
@@ -423,10 +407,9 @@ fn resolve_midi(
     line: usize,
     pitch: crate::types::command::Pitch,
     modifier: Option<Modifier>,
-    accidentals: &mut HashMap<u8, Modifier>,
     key: KeyState
 ) -> Result<u8, ScoreError> {
-    let applied = resolve_modifier(pitch, modifier, accidentals, key);
+    let applied = resolve_modifier(pitch, modifier, key);
     match pitch_to_midi(pitch, applied, key) {
         Some(midi) => Ok(midi),
         None => Err(analyze_err(
@@ -727,9 +710,9 @@ mod tests {
         assert_eq!(events.events[3].articulation, Articulation::Staccato);
         assert_eq!(events.events[4].midi, 63);
         assert_eq!(events.events[5].midi, 64);
-        // Measure 2: C#3 (carried)
+        // Measure 2: C#3 then C3 (no accidental carry)
         assert_eq!(events.events[6].midi, 49);
-        assert_eq!(events.events[7].midi, 49);
+        assert_eq!(events.events[7].midi, 48);
         // 2× 3/4 at 100 bpm → 3.6s (includes trailing quarter rest)
         assert!((events.duration - 3.6).abs() < 1e-9);
     }

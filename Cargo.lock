@@ -309,7 +309,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "207d755f4cb882d20c4da58d707ca9130a0c9bc5061f657a4f299b8e36362b7a"
 
 [[package]]
-name = "music_compiler"
+name = "music-compiler"
 version = "0.1.0"
 dependencies = [
  "clap",

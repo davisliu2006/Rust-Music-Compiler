@@ -79,6 +79,9 @@ pub enum Command {
     },
     Sustain {
         action: SustainAction
+    },
+    Repeat {
+        label: String
     }
 }
 
@@ -98,7 +101,8 @@ impl Command {
             Command::Tie { .. } => "tie",
             Command::Rest { .. } => "rest",
             Command::Dynamic { .. } => "dynamic",
-            Command::Sustain { .. } => "sustain"
+            Command::Sustain { .. } => "sustain",
+            Command::Repeat { .. } => "repeat"
         }
     }
 }

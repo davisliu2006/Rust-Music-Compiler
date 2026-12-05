@@ -19,7 +19,7 @@ pub(crate) fn apply_exponential_fade(samples: &mut [f32], fade_len: usize) {
 
     let fade = fade_len.min(samples.len());
     let start = samples.len() - fade;
-    let denom = (fade - 1).max(1) as f64;
+    let denom = (fade-1).max(1) as f64;
 
     for (offset, sample) in samples[start..].iter_mut().enumerate() {
         let t = if fade == 1 {
@@ -27,7 +27,7 @@ pub(crate) fn apply_exponential_fade(samples: &mut [f32], fade_len: usize) {
         } else {
             offset as f64 / denom
         };
-        let gain = (-FADE_K * t).exp() as f32;
+        let gain = (-FADE_K*t).exp() as f32;
         *sample *= gain;
     }
 }

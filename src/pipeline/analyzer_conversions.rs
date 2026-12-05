@@ -65,19 +65,14 @@ pub(crate) fn dynamic_to_velocity(level: Dynamic) -> f64 {
 }
 
 /**
- * Resolve accidental: explicit > measure carry > key sig.
+ * Resolve accidental: explicit modifier > key signature.
  */
 pub(crate) fn resolve_modifier(
     pitch: Pitch,
     explicit: Option<Modifier>,
-    accidentals: &mut HashMap<u8, Modifier>,
     key: KeyState
 ) -> Option<Modifier> {
     if let Some(m) = explicit {
-        accidentals.insert(pitch.degree, m);
-        return Some(m);
-    }
-    if let Some(&m) = accidentals.get(&pitch.degree) {
         return Some(m);
     }
     key_signature_modifier(pitch.degree, key)
@@ -102,7 +97,7 @@ pub(crate) fn pitch_to_midi(pitch: Pitch, applied: Option<Modifier>, key: KeySta
         Some(Modifier::Flat) => pc -= 1,
         Some(Modifier::Nat) => {}
         None => {
-            // no explicit/carried accidental: apply key signature if present
+            // no explicit accidental: apply key signature if present
             if let Some(m) = key_signature_modifier(pitch.degree, key) {
                 match m {
                     Modifier::Sharp => pc += 1,
@@ -213,7 +208,7 @@ fn key_signature_accidentals(key: KeyState) -> HashMap<KeyLetter, Modifier> {
     // Key signature is determined by the relative major.
     let sig_pc = match key.mode {
         Mode::Major => tonic_pc,
-        Mode::Minor => (tonic_pc + 3) % 12
+        Mode::Minor => (tonic_pc+3) % 12
     };
 
     let sharp_keys = [0i16, 7, 2, 9, 4, 11, 6, 1]; // C G D A E B F# C#

@@ -15,7 +15,9 @@ use ferraus_pitch::pyin::{self, PitchFrame, PyinOptions};
 #[derive(Debug)]
 pub struct PitchCache {
     sample_rate: u32,
+    /** Pitch tracks. */
     tracks: HashMap<PathBuf, Vec<PitchFrame>>,
+    /** Shifted samples. */
     shifted: HashMap<(PathBuf, i16), Vec<f32>>
 }
 
