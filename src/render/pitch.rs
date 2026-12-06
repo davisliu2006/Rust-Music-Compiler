@@ -115,7 +115,7 @@ mod tests {
 
     #[test]
     fn pitch_shift_preserves_length() {
-        let sr = 16_000;
+        let sr = 16000;
         let input = sine(sr, 220.0, 0.4);
         let frames = analyze_pitch(&input, sr);
         let up = pitch_shift(&input, 3, sr, &frames);
@@ -124,7 +124,7 @@ mod tests {
 
     #[test]
     fn pitch_up_raises_fundamental() {
-        let sr = 16_000;
+        let sr = 16000;
         let f0 = 220.0;
         let input = sine(sr, f0, 0.5);
         let frames = analyze_pitch(&input, sr);
@@ -145,7 +145,7 @@ mod tests {
 
     #[test]
     fn pitch_cache_reuses_shifted_buffer() {
-        let sr = 16_000;
+        let sr = 16000;
         let input = sine(sr, 220.0, 0.4);
         let path = Path::new("cache-test");
         let mut cache = PitchCache::new(sr);

@@ -1,7 +1,7 @@
 instrument piano
 
 measure chord
-note 41 2; snote 43; snote 45
+note 41 43 45 2
 rest 2
 
 measure s-start
@@ -29,11 +29,11 @@ rest 4
 
 measure cad-start
 dynamic mf
-note 43 4; snote 45; snote 51
-note 44 4; snote 46; snote 51
-note 43 4; snote 45; snote 51
-note 42 4; snote 44; snote 45; snote 47
+note 43 45 51 4
+note 44 46 51 4
+note 43 45 51 4
+note 42 44 45 47 4
 
 measure
-note 43 2.; snote 45; snote 51
+note 43 45 51 2.
 rest 4

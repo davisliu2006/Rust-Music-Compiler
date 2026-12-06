@@ -2,7 +2,10 @@ pub mod pipeline;
 pub mod render;
 pub mod types;
 
-pub use pipeline::{analyze, link, load, parse_str};
+#[cfg(test)]
+pub mod test_helpers;
+
+pub use pipeline::{analyze, expand_repeats, link, load, parse_str};
 pub use render::{
     render_pcm, render_wav, InstrumentSamples, SampleBank, SampleMatch, DEFAULT_SAMPLE_RATE
 };

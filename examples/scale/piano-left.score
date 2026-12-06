@@ -1,7 +1,7 @@
 instrument piano
 
 measure chord
-note 31 2; snote 33; snote 35
+note 31 33 35 2
 rest 2
 
 measure s-start

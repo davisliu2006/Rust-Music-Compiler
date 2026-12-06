@@ -1,15 +1,10 @@
 instrument piano
 
 measure piano-1
-note 41 4
-note 42 4
-note 43 4
-note 44 4
+note 41 4; note 42 4; note 43 4; note 44 4
 
 measure
-note 45 4 staccato
-note 45 4
-rest 2
+note 45 4 stacc; note 45 4; rest 2
 
 measure
 sustain begin
@@ -19,6 +14,5 @@ note 37 nat 8; note 42 8; note 45 8; note 47 nat 8
 
 measure
 sustain reset
-note 41 2; snote 43; snote 45; snote 51
-rest 2
+note 41 43 45 51 2; rest 2
 sustain end

@@ -179,10 +179,9 @@ fn parse_note_name(name: &str) -> Option<u8> {
 #[cfg(test)]
 mod tests {
     use super::{parse_note_name, InstrumentSamples};
+    use crate::test_helpers::temp_root;
     use std::collections::BTreeMap;
     use std::fs;
-    use std::path::PathBuf;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     fn parse(name: &str) -> u8 {
         parse_note_name(name).unwrap_or_else(|| panic!("expected {name} to parse"))
@@ -213,8 +212,7 @@ mod tests {
 
     #[test]
     fn scans_folder_and_ignores_bad_names() {
-        let root = unique_temp("instrument_samples");
-        fs::create_dir_all(&root).unwrap();
+        let root = temp_root("instrument_samples");
         touch(&root.join("4a.flac"));
         touch(&root.join("3c#.wav"));
         touch(&root.join("readme.txt"));
@@ -238,8 +236,7 @@ mod tests {
 
     #[test]
     fn closest_picks_exact_neighbor_and_tie() {
-        let root = unique_temp("instrument_samples_closest");
-        fs::create_dir_all(&root).unwrap();
+        let root = temp_root("instrument_samples_closest");
         touch(&root.join("4c.flac")); // 60
         touch(&root.join("4e.flac")); // 64
         let samples = InstrumentSamples::load(&root).unwrap();
@@ -268,14 +265,6 @@ mod tests {
         assert!(empty.closest(60).is_none());
 
         fs::remove_dir_all(&root).unwrap();
-    }
-
-    fn unique_temp(label: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        std::env::temp_dir().join(format!("music_compiler_{label}_{nanos}"))
     }
 
     fn touch(path: &std::path::Path) {

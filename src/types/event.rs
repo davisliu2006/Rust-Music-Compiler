@@ -21,7 +21,11 @@ pub struct NoteEvent {
     pub velocity_end: f64,
     pub articulation: Articulation,
     /** Sustain length after duration (seconds). */
-    pub sustain_len: f64
+    pub sustain_len: f64,
+    /** Slurred into a following abutting same-part note. */
+    pub legato_out: bool,
+    /** Previous same-part note slurred into this one. */
+    pub legato_in: bool
 }
 
 /**

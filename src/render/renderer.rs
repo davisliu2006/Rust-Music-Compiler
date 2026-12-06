@@ -1,13 +1,17 @@
 /*!
- * Pitch + duration + dynamics + staccato + sustain rendering (legato later).
+ * Pitch + duration + dynamics + staccato + legato + sustain rendering.
  */
 
 use std::path::Path;
 
-use crate::render::articulation::{apply_default_fade, apply_staccato};
+use crate::render::articulation::{
+    apply_default_fade, apply_legato_fade_in, apply_legato_fade_out, apply_staccato
+};
 use crate::render::decode::SampleCache;
 use crate::render::dynamics::apply_dynamics;
-use crate::render::instrument_params::{uses_constant_velocity};
+use crate::render::instrument_params::{
+    legato_params, sustain_enabled, uses_constant_velocity
+};
 use crate::render::pitch::{fit_duration, PitchCache};
 use crate::render::sample_bank::SampleBank;
 use crate::render::sustain::apply_damper_release;
@@ -15,7 +19,7 @@ use crate::types::command::Articulation;
 use crate::types::error::ScoreError;
 use crate::types::event::EventProject;
 
-pub const DEFAULT_SAMPLE_RATE: u32 = 44_100;
+pub const DEFAULT_SAMPLE_RATE: u32 = 44100;
 
 /**
  * Render an event project to mono f32 PCM (pitch, duration, dynamics).
@@ -31,7 +35,11 @@ pub fn render_pcm(
 
     let mut project_end = project.duration;
     for event in &project.events {
-        let sustain = event.sustain_len.max(0.0);
+        let sustain = if sustain_enabled(&event.instrument) {
+            event.sustain_len.max(0.0)
+        } else {
+            0.0
+        };
         project_end = project_end.max(event.start + event.duration + sustain);
     }
     let total = ((project_end * sr).ceil() as usize).max(1);
@@ -56,16 +64,35 @@ pub fn render_pcm(
 
         let decoded = samples.get_or_decode(sample.path)?;
         let mut note = pitch.get_shifted(sample.path, decoded, sample.shift_semitones);
-        let sustain = event.sustain_len.max(0.0);
+        let sustain = if sustain_enabled(&event.instrument) {
+            event.sustain_len.max(0.0)
+        } else {
+            0.0
+        };
         let pedaled = sustain > 0.0;
         let note_len =
             ((event.duration+sustain) * sr).round().max(1.0) as usize;
+        let legato = (!pedaled)
+            .then(|| legato_params(&event.instrument))
+            .flatten();
+        let overlap = legato
+            .map(|params| ((params.overlap_secs * sr).round() as usize).max(1))
+            .unwrap_or(0);
 
         if pedaled {
             fit_duration(&mut note, note_len);
             apply_damper_release(&mut note, sample_rate);
+        } else if event.legato_out && overlap > 0 {
+            fit_duration(&mut note, note_len + overlap);
+            if event.legato_in {
+                apply_legato_fade_in(&mut note, overlap);
+            }
+            apply_legato_fade_out(&mut note, overlap);
         } else {
             fit_duration(&mut note, note_len);
+            if event.legato_in && overlap > 0 {
+                apply_legato_fade_in(&mut note, overlap);
+            }
             if event.articulation == Articulation::Staccato {
                 apply_staccato(&mut note, sample_rate, &event.instrument);
             } else {

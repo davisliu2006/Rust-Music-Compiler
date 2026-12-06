@@ -57,13 +57,14 @@ fn lerp(a: f64, b: f64, t: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::apply_dynamics;
+    use crate::render::DEFAULT_SAMPLE_RATE;
 
     #[test]
     fn soft_is_quieter_than_loud() {
         let mut soft = vec![1.0f32; 64];
         let mut loud = vec![1.0f32; 64];
-        apply_dynamics(&mut soft, 0.2, 0.2, 44_100, true);
-        apply_dynamics(&mut loud, 1.0, 1.0, 44_100, true);
+        apply_dynamics(&mut soft, 0.2, 0.2, DEFAULT_SAMPLE_RATE, true);
+        apply_dynamics(&mut loud, 1.0, 1.0, DEFAULT_SAMPLE_RATE, true);
         let soft_peak = soft.iter().copied().fold(0.0f32, f32::max);
         let loud_peak = loud.iter().copied().fold(0.0f32, f32::max);
         assert!(loud_peak > soft_peak);
@@ -72,7 +73,7 @@ mod tests {
     #[test]
     fn fade_raises_amplitude_over_note() {
         let mut samples = vec![1.0f32; 100];
-        apply_dynamics(&mut samples, 0.2, 1.0, 44_100, false);
+        apply_dynamics(&mut samples, 0.2, 1.0, DEFAULT_SAMPLE_RATE, false);
         assert!(samples[90].abs() > samples[10].abs());
     }
 }

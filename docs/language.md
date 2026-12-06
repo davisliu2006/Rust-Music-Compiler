@@ -27,13 +27,13 @@
 
 **Note:** Represents a note relative to the key. Expressed as `<octave><degree>` where `octave` is an integer from $1$ to $8$ and `degree` is an integer from $1$ to $7$. `41` is C4 in C major and A4 in A minor. Notes automatically have `Modifier`'s applied to them based on the key.
 
-**Modifier:** Accidental for a `Note` or a `Key`. May be `nat`, `sharp`, or `flat`.
+**Modifier:** Accidental for a `Note` or a `Key`. May be `nat` (natural), `sharp`, or `flat`.
 
 **Frac:** Represents a fractional note duration. May be `1` (whole), `2` (half), `4` (quarter), `8` (eighth), `12` (eighth-note triplet), or `16` (sixteenth), optionally followed by `.` to multiply the duration by $1.5$.
 
 **Dynamic:** Represents the velocity a note is played at. May be `pp`, `p`, `mp`, `mf`, `f`, or `ff`.
 
-**Articulation:** May be `default`, `staccato`, or `legato`.
+**Articulation:** May be `default`, `stacc` (staccato), or `leg` (legato). Uses `default` when unspecified.
 
 ## Commands
 
@@ -83,21 +83,16 @@ The following commands can only be used in instrument parts.
 
 - Sets the instrument of the file. Must exist as the first command and can only appear once per file.
 
-#### `note <note: Note> <mod?: Modifier> <dur: Frac> <a?: Articulation>`
+#### `note (<note: Note> <mod?: Modifier>)+ <dur: Frac> <a?: Articulation>`
 
-- Plays `<note>` for the duration specified by `<dur>`.
-- The `<mod>` accidental applies only to the note and does not carry over.
-
-#### `snote <note: Note> <mod?: Modifier>`
-
-- Plays a note simultaneously with the previous note.
-- Inherits duration and articulation from that note.
-- Can only exist after a `note` or `snote`.
+- Plays one or more notes together for `<dur>`.
+- The last numeric argument is the duration. The one or more earlier numeric arguments are notes.
+- Each `<mod>` applies only to its note and does not carry over.
 
 #### `tie <dur: Frac>`
 
-- `tie` ties into the previous note (and any stacked `snote`'s).
-- Can only exist after a `note` or `snote`.
+- `tie` ties into the previous `note` (all of its pitches).
+- Can only exist after a `note`.
 
 #### `rest <dur: Frac>`
 
@@ -142,16 +137,14 @@ instrument piano
 
 measure start
 dynamic p fade  // cresc into dynamic f
-// stack notes using snote
-note 41 4; snote 43; snote 45
+note 41 43 45 4
 note 42 8
 note 43 8
-note 37 nat 4.; snote 42; snote 45
-// accidental must be specified per-note
-note 37 nat 8 staccato
+note 37 nat 42 45 4.
+note 37 nat 8 stacc
 
 measure a-1
 dynamic f  // end cresc
-note 41 2.; snote 43; snote 45
+note 41 43 45 2.
 rest 4
 ```

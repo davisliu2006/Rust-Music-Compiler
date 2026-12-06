@@ -23,10 +23,11 @@ pub fn apply_damper_release(samples: &mut [f32], sample_rate: u32) {
 mod tests {
     use super::apply_damper_release;
     use crate::render::instrument_params::DAMPER_FADE_SECS;
+    use crate::render::DEFAULT_SAMPLE_RATE;
 
     #[test]
     fn damper_fades_tail() {
-        let sr = 44_100u32;
+        let sr = DEFAULT_SAMPLE_RATE;
         let mut samples = vec![1.0f32; sr as usize / 2];
         apply_damper_release(&mut samples, sr);
         let fade = ((DAMPER_FADE_SECS * f64::from(sr)).round() as usize).max(1);

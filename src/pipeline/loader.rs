@@ -116,7 +116,6 @@ fn validate_main(path: &Path, commands: &[SpannedCommand]) -> Result<(), ScoreEr
         match &spanned.command {
             Command::Instrument { .. }
             | Command::Note { .. }
-            | Command::SNote { .. }
             | Command::Rest { .. }
             | Command::Tie { .. }
             | Command::Dynamic { .. }
@@ -196,22 +195,8 @@ fn take_instrument(path: &Path, commands: &mut Vec<SpannedCommand>) -> Result<St
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_helpers::{temp_root, write};
     use std::fs;
-    use std::time::{SystemTime, UNIX_EPOCH};
-
-    fn temp_root(name: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let root = std::env::temp_dir().join(format!("music_compiler_{name}_{nanos}"));
-        fs::create_dir_all(&root).unwrap();
-        root
-    }
-
-    fn write(root: &Path, name: &str, contents: &str) {
-        fs::write(root.join(name), contents).unwrap();
-    }
 
     #[test]
     fn loads_main_and_parts() {

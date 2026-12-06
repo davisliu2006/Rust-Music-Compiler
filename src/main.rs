@@ -3,7 +3,9 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use clap::Parser;
-use music_compiler::{analyze, link, load, render_wav, DEFAULT_SAMPLE_RATE};
+use music_compiler::{
+    analyze, expand_repeats, link, load, render_wav, DEFAULT_SAMPLE_RATE
+};
 
 #[derive(Parser, Debug)]
 #[command(name = "music_compiler", about = "Compile a score directory to audio")]
@@ -50,7 +52,15 @@ fn main() -> ExitCode {
         }
     };
 
-    let events = match analyze(linked) {
+    let expanded = match expand_repeats(linked) {
+        Ok(expanded) => expanded,
+        Err(err) => {
+            eprintln!("Error: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let events = match analyze(expanded) {
         Ok(events) => events,
         Err(err) => {
             eprintln!("Error: {err}");

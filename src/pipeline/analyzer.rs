@@ -40,12 +40,13 @@ pub fn analyze(project: MeasureProject) -> Result<EventProject, ScoreError> {
     let mut events = Vec::new();
 
     for part in parts {
-        let part_events = analyze_part(
+        let mut part_events = analyze_part(
             &part.path,
             &part.instrument,
             &part.measures,
             &timeline
         )?;
+        mark_legato_joins(&mut part_events);
         events.extend(part_events);
     }
 
@@ -332,42 +333,37 @@ fn analyze_measure(
                 beat += frac_to_beats(*dur);
             }
             Command::Note {
-                pitch,
-                modifier,
+                pitches,
                 dur,
                 articulation
             } => {
                 flush_note(open.take(), events, *level, fade, pedal, meta.bpm)?;
 
-                let midi = resolve_midi(path, spanned.line, *pitch, *modifier, meta.key)?;
+                let mut voices = Vec::with_capacity(pitches.len());
+                for note_pitch in pitches {
+                    let midi = resolve_midi(
+                        path,
+                        spanned.line,
+                        note_pitch.pitch,
+                        note_pitch.modifier,
+                        meta.key
+                    )?;
+                    voices.push(OpenVoice {
+                        midi,
+                        line: spanned.line
+                    });
+                }
                 let dur_beats = frac_to_beats(*dur);
 
                 open = Some(OpenNote {
                     instrument: instrument.to_string(),
-                    voices: vec![OpenVoice {
-                        midi,
-                        line: spanned.line
-                    }],
+                    voices,
                     start: meta.start_secs + beats_to_secs(beat, meta.bpm),
                     duration_beats: dur_beats,
                     articulation: *articulation,
                     onset_beat: meta.start_beat + beat
                 });
                 beat += dur_beats;
-            }
-            Command::SNote { pitch, modifier } => {
-                let Some(note) = open.as_mut() else {
-                    return Err(analyze_err(
-                        Some(path),
-                        Some(spanned.line),
-                        "snote has no preceding note"
-                    ));
-                };
-                let midi = resolve_midi(path, spanned.line, *pitch, *modifier, meta.key)?;
-                note.voices.push(OpenVoice {
-                    midi,
-                    line: spanned.line
-                });
             }
             other => {
                 return Err(analyze_err(
@@ -424,7 +420,7 @@ fn resolve_midi(
 }
 
 /**
- * Flushes an open note (and any stacked snotes) to the events list.
+ * Flushes an open note (and its simultaneous pitches) to the events list.
  * Fades are applied later.
  */
 fn flush_note(
@@ -464,7 +460,9 @@ fn flush_note(
             velocity_start,
             velocity_end,
             articulation: note.articulation,
-            sustain_len: 0.0
+            sustain_len: 0.0,
+            legato_out: false,
+            legato_in: false
         });
         pedal.register(index, note_end_secs);
 
@@ -480,6 +478,47 @@ fn flush_note(
     }
 
     Ok(())
+}
+
+/**
+ * Mark legato joins on a single part.
+ */
+fn mark_legato_joins(events: &mut [NoteEvent]) {
+    const EPS: f64 = 0.005;
+
+    /* Index range [start, end) of one stroke (set of simultaneous notes). */
+    let stroke_range = |events: &[NoteEvent], from: usize| -> Option<(usize, usize)> {
+        let start = from;
+        let event = events.get(start)?;
+        let onset = event.start;
+        let mut end = start + 1;
+        while end < events.len() && (events[end].start - onset).abs() < 1e-9 {
+            end += 1;
+        }
+        Some((start, end))
+    };
+
+    let mut i = 0;
+    while let Some((a_start, a_end)) = stroke_range(events, i) {
+        let Some((b_start, b_end)) = stroke_range(events, a_end) else {
+            break;
+        };
+
+        let a_note_end = events[a_start].start + events[a_start].duration;
+        let abuts = (events[b_start].start - a_note_end).abs() < EPS;
+        let slurred = events[a_start].articulation == Articulation::Legato;
+
+        if slurred && abuts {
+            for event in &mut events[a_start..a_end] {
+                event.legato_out = true;
+            }
+            for event in &mut events[b_start..b_end] {
+                event.legato_in = true;
+            }
+        }
+
+        i = b_start;
+    }
 }
 
 /**
@@ -525,45 +564,20 @@ fn analyze_err(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::command::{
-        Frac, KeyLetter, Mode, Pitch, SpannedCommand
+    use crate::test_helpers::{
+        frac, measure, measure_part as part, measure_project as project, pitch, spanned
     };
-    use crate::types::project::MeasurePart;
-    use std::path::PathBuf;
+    use crate::types::command::{Frac, KeyLetter, Mode, NotePitch};
 
-    fn spanned(line: usize, command: Command) -> SpannedCommand {
-        SpannedCommand { line, command }
-    }
-
-    fn frac(value: u8, dotted: bool) -> Frac {
-        Frac { value, dotted }
-    }
-
-    fn pitch(octave: u8, degree: u8) -> Pitch {
-        Pitch { octave, degree }
-    }
-
-    fn measure(label: &str, line: usize, commands: Vec<SpannedCommand>) -> Measure {
-        Measure {
-            label: label.into(),
-            kind: MeasureKind::Source { line },
-            commands
-        }
-    }
-
-    fn part(name: &str, measures: Vec<Measure>) -> MeasurePart {
-        MeasurePart {
-            path: PathBuf::from(format!("/score/{name}.score")),
-            instrument: name.into(),
-            measures
-        }
-    }
-
-    fn project(main: Vec<Measure>, parts: Vec<MeasurePart>) -> MeasureProject {
-        MeasureProject {
-            root: PathBuf::from("/score"),
-            main,
-            parts
+    fn note(
+        pitches: Vec<NotePitch>,
+        dur: Frac,
+        articulation: Articulation
+    ) -> Command {
+        Command::Note {
+            pitches,
+            dur,
+            articulation
         }
     }
 
@@ -605,87 +619,71 @@ mod tests {
                             ),
                             spanned(
                                 4,
-                                Command::Note {
-                                    pitch: pitch(4, 1),
-                                    modifier: None,
-                                    dur: frac(4, false),
-                                    articulation: Articulation::Default
-                                }
+                                note(
+                                    vec![
+                                        pitch(4, 1, None),
+                                        pitch(4, 3, None),
+                                        pitch(4, 5, None)
+                                    ],
+                                    frac(4, false),
+                                    Articulation::Default
+                                )
                             ),
                             spanned(
                                 5,
-                                Command::SNote {
-                                    pitch: pitch(4, 3),
-                                    modifier: None
-                                }
+                                note(
+                                    vec![pitch(4, 2, None)],
+                                    frac(8, false),
+                                    Articulation::Staccato
+                                )
                             ),
                             spanned(
                                 6,
-                                Command::SNote {
-                                    pitch: pitch(4, 5),
-                                    modifier: None
-                                }
+                                note(
+                                    vec![pitch(4, 3, None)],
+                                    frac(8, false),
+                                    Articulation::Default
+                                )
                             ),
                             spanned(
                                 7,
-                                Command::Note {
-                                    pitch: pitch(4, 2),
-                                    modifier: None,
-                                    dur: frac(8, false),
-                                    articulation: Articulation::Staccato
-                                }
-                            ),
-                            spanned(
-                                8,
-                                Command::Note {
-                                    pitch: pitch(4, 3),
-                                    modifier: None,
-                                    dur: frac(8, false),
-                                    articulation: Articulation::Default
-                                }
-                            ),
-                            spanned(
-                                9,
-                                Command::Note {
-                                    pitch: pitch(4, 3),
-                                    modifier: Some(Modifier::Nat),
-                                    dur: frac(4, false),
-                                    articulation: Articulation::Default
-                                }
+                                note(
+                                    vec![pitch(4, 3, Some(Modifier::Nat))],
+                                    frac(4, false),
+                                    Articulation::Default
+                                )
                             )
                         ]
                     ),
                     measure(
                         "2",
-                        10,
+                        8,
                         vec![
                             spanned(
-                                11,
+                                9,
                                 Command::Dynamic {
                                     level: Dynamic::F,
                                     fade: false
                                 }
                             ),
                             spanned(
+                                10,
+                                note(
+                                    vec![pitch(3, 1, Some(Modifier::Sharp))],
+                                    frac(4, true),
+                                    Articulation::Default
+                                )
+                            ),
+                            spanned(
+                                11,
+                                note(
+                                    vec![pitch(3, 1, None)],
+                                    frac(8, false),
+                                    Articulation::Default
+                                )
+                            ),
+                            spanned(
                                 12,
-                                Command::Note {
-                                    pitch: pitch(3, 1),
-                                    modifier: Some(Modifier::Sharp),
-                                    dur: frac(4, true),
-                                    articulation: Articulation::Default
-                                }
-                            ),
-                            spanned(
-                                13,
-                                Command::Note {
-                                    pitch: pitch(3, 1),
-                                    modifier: None,
-                                    dur: frac(8, false),
-                                    articulation: Articulation::Default
-                                }
-                            ),
-                            spanned(
-                                14,
                                 Command::Rest {
                                     dur: frac(4, false)
                                 }
@@ -698,7 +696,7 @@ mod tests {
         let events = analyze(linked).unwrap();
 
         assert_eq!(events.events.len(), 8);
-        // Measure 1 in C minor: C4 + Eb4 + G4 (snotes), D4 staccato, Eb4, E4 nat
+        // Measure 1 in C minor: C4 + Eb4 + G4, D4 staccato, Eb4, E4 nat
         assert_eq!(events.events[0].midi, 60);
         assert_eq!(events.events[1].midi, 63);
         assert_eq!(events.events[2].midi, 67);
@@ -752,12 +750,11 @@ mod tests {
                         ),
                         spanned(
                             4,
-                            Command::Note {
-                                pitch: pitch(4, 1),
-                                modifier: None,
-                                dur: frac(4, false),
-                                articulation: Articulation::Default
-                            }
+                            note(
+                                vec![pitch(4, 1, None)],
+                                frac(4, false),
+                                Articulation::Default
+                            )
                         ),
                         spanned(
                             5,
@@ -789,7 +786,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_snote_without_preceding_note() {
+    fn marks_legato_joins() {
         let linked = project(
             vec![measure(
                 "1",
@@ -808,29 +805,44 @@ mod tests {
                 ]
             )],
             vec![part(
-                "piano",
+                "violin",
                 vec![measure(
                     "1",
                     2,
                     vec![
                         spanned(
                             3,
-                            Command::SNote {
-                                pitch: pitch(4, 1),
-                                modifier: None
-                            }
+                            note(
+                                vec![pitch(4, 1, None), pitch(4, 3, None)],
+                                frac(4, false),
+                                Articulation::Legato
+                            )
                         ),
                         spanned(
                             4,
+                            note(
+                                vec![pitch(4, 2, None)],
+                                frac(4, false),
+                                Articulation::Default
+                            )
+                        ),
+                        spanned(
+                            5,
                             Command::Rest {
-                                dur: frac(1, false)
+                                dur: frac(2, false)
                             }
                         )
                     ]
                 )]
             )]
         );
-        let err = analyze(linked).unwrap_err();
-        assert!(err.message.contains("preceding note"));
+        let events = analyze(linked).unwrap();
+        assert_eq!(events.events.len(), 3);
+        assert!(events.events[0].legato_out);
+        assert!(events.events[1].legato_out);
+        assert!(!events.events[0].legato_in);
+        assert!(events.events[2].legato_in);
+        assert!(!events.events[2].legato_out);
     }
+
 }

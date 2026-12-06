@@ -5,6 +5,49 @@
 use crate::render::instrument_params::{staccato_params, DEFAULT_FADE_SECS};
 
 /**
+ * Legato fade-out over the last fade_len samples.
+ */
+pub fn apply_legato_fade_out(samples: &mut [f32], fade_len: usize) {
+    if samples.is_empty() || fade_len == 0 {
+        return;
+    }
+
+    let fade = fade_len.min(samples.len());
+    let start = samples.len() - fade;
+    let denom = (fade - 1).max(1) as f32;
+
+    for (offset, sample) in samples[start..].iter_mut().enumerate() {
+        let gain = if fade == 1 {
+            0.0
+        } else {
+            1.0 - offset as f32 / denom
+        };
+        *sample *= gain;
+    }
+}
+
+/**
+ * Legato fade-in over the first fade_len samples.
+ */
+pub fn apply_legato_fade_in(samples: &mut [f32], fade_len: usize) {
+    if samples.is_empty() || fade_len == 0 {
+        return;
+    }
+
+    let fade = fade_len.min(samples.len());
+    let denom = (fade - 1).max(1) as f32;
+
+    for (offset, sample) in samples[..fade].iter_mut().enumerate() {
+        let gain = if fade == 1 {
+            1.0
+        } else {
+            offset as f32 / denom
+        };
+        *sample *= gain;
+    }
+}
+
+/**
  * Decay constant so gain at the end of the fade is ~e^-5.
  */
 const FADE_K: f64 = 5.0;
@@ -70,12 +113,15 @@ pub fn apply_staccato(samples: &mut Vec<f32>, sample_rate: u32, instrument: &str
 
 #[cfg(test)]
 mod tests {
-    use super::{apply_default_fade, apply_staccato};
+    use super::{
+        apply_default_fade, apply_legato_fade_in, apply_legato_fade_out, apply_staccato
+    };
     use crate::render::instrument_params::{staccato_params, DEFAULT_FADE_SECS};
+    use crate::render::DEFAULT_SAMPLE_RATE;
 
     #[test]
     fn default_fade_decays_tail() {
-        let sr = 44_100u32;
+        let sr = DEFAULT_SAMPLE_RATE;
         let mut samples = vec![1.0f32; sr as usize / 10];
         apply_default_fade(&mut samples, sr);
         let fade = ((DEFAULT_FADE_SECS * f64::from(sr)).round() as usize).max(1);
@@ -86,7 +132,7 @@ mod tests {
 
     #[test]
     fn staccato_is_body_plus_fade() {
-        let sr = 44_100u32;
+        let sr = DEFAULT_SAMPLE_RATE;
         let instrument = "piano";
         let params = staccato_params(instrument);
         let mut samples = vec![1.0f32; sr as usize];
@@ -100,7 +146,7 @@ mod tests {
 
     #[test]
     fn staccato_fade_decays() {
-        let sr = 44_100u32;
+        let sr = DEFAULT_SAMPLE_RATE;
         let instrument = "violin";
         let params = staccato_params(instrument);
         let mut samples = vec![1.0f32; sr as usize];
@@ -109,5 +155,23 @@ mod tests {
         let mid_fade = body + (samples.len() - body) / 2;
         assert!(samples[samples.len() - 1].abs() < samples[mid_fade].abs());
         assert!(samples[mid_fade].abs() < samples[body].abs());
+    }
+
+    #[test]
+    fn legato_fade_out_reaches_zero() {
+        let mut samples = vec![1.0f32; 11];
+        apply_legato_fade_out(&mut samples, 11);
+        assert!((samples[0] - 1.0).abs() < 1e-5);
+        assert!(samples[10].abs() < 1e-5);
+        assert!((samples[5] - 0.5).abs() < 1e-5);
+    }
+
+    #[test]
+    fn legato_fade_in_starts_at_zero() {
+        let mut samples = vec![1.0f32; 11];
+        apply_legato_fade_in(&mut samples, 11);
+        assert!(samples[0].abs() < 1e-5);
+        assert!((samples[10] - 1.0).abs() < 1e-5);
+        assert!((samples[5] - 0.5).abs() < 1e-5);
     }
 }

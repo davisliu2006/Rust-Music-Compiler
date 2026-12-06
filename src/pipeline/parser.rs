@@ -4,8 +4,8 @@
  */
 
 use crate::types::command::{
-    Articulation, Command, Dynamic, Frac, KeyLetter, Mode, Modifier, Pitch, SpannedCommand,
-    SustainAction
+    Articulation, Command, Dynamic, Frac, KeyLetter, Mode, Modifier, NotePitch, Pitch,
+    SpannedCommand, SustainAction
 };
 use crate::types::error::ScoreError;
 
@@ -54,7 +54,6 @@ fn parse_command(line: usize, tokens: &[&str]) -> Result<Command, ScoreError> {
         "time" => parse_time(line, args),
         "key" => parse_key(line, args),
         "note" => parse_note(line, args),
-        "snote" => parse_snote(line, args),
         "tie" => parse_tie(line, args),
         "rest" => parse_rest(line, args),
         "dynamic" => parse_dynamic(line, args),
@@ -140,79 +139,53 @@ fn parse_key(line: usize, args: &[&str]) -> Result<Command, ScoreError> {
 }
 
 fn parse_note(line: usize, args: &[&str]) -> Result<Command, ScoreError> {
+    let usage = "usage: note (<pitch> [modifier])+ <duration> [articulation]";
     if args.is_empty() {
-        return Err(err(
-            line,
-            "usage: note <pitch> [modifier] <duration> [articulation]"
-        ));
+        return Err(err(line, usage));
     }
 
-    let mut i = 0;
-    let pitch = parse_pitch(line, args[i])?;
-    i += 1;
-
-    let modifier = if i < args.len() && is_modifier(args[i]) {
-        let m = parse_modifier(line, args[i])?;
-        i += 1;
-        Some(m)
-    } else {
-        None
-    };
-
-    if i >= args.len() {
-        return Err(err(line, "note is missing a duration"));
-    }
-    let dur = parse_frac(line, args[i])?;
-    i += 1;
-
-    let articulation = if i < args.len() {
-        let a = parse_articulation(line, args[i])?;
-        i += 1;
-        a
+    let mut end = args.len();
+    let articulation = if end > 0 && is_articulation(args[end - 1]) {
+        end -= 1;
+        parse_articulation(line, args[end])?
     } else {
         Articulation::Default
     };
 
-    if i != args.len() {
-        return Err(err(
-            line,
-            "usage: note <pitch> [modifier] <duration> [articulation]"
-        ));
+    if end == 0 {
+        return Err(err(line, "note is missing a duration"));
+    }
+    end -= 1;
+    let dur = parse_frac(line, args[end])?;
+
+    if end == 0 {
+        return Err(err(line, "note is missing a pitch"));
+    }
+
+    let mut pitches = Vec::new();
+    let mut i = 0;
+    while i < end {
+        let pitch = parse_pitch(line, args[i])?;
+        i += 1;
+        let modifier = if i < end && is_modifier(args[i]) {
+            let m = parse_modifier(line, args[i])?;
+            i += 1;
+            Some(m)
+        } else {
+            None
+        };
+        pitches.push(NotePitch { pitch, modifier });
+    }
+
+    if pitches.is_empty() {
+        return Err(err(line, "note is missing a pitch"));
     }
 
     Ok(Command::Note {
-        pitch,
-        modifier,
+        pitches,
         dur,
         articulation
     })
-}
-
-fn parse_snote(line: usize, args: &[&str]) -> Result<Command, ScoreError> {
-    if args.is_empty() {
-        return Err(err(
-            line,
-            "usage: snote <pitch> [modifier]"
-        ));
-    }
-
-    let mut i = 0;
-    let pitch = parse_pitch(line, args[i])?;
-    i += 1;
-
-    let modifier = if i < args.len() && is_modifier(args[i]) {
-        let m = parse_modifier(line, args[i])?;
-        i += 1;
-        Some(m)
-    } else {
-        None
-    };
-
-    if i != args.len() {
-        return Err(err(line, "usage: snote <pitch> [modifier]"));
-    }
-
-    Ok(Command::SNote { pitch, modifier })
 }
 
 fn parse_tie(line: usize, args: &[&str]) -> Result<Command, ScoreError> {
@@ -347,11 +320,15 @@ fn parse_modifier(line: usize, token: &str) -> Result<Modifier, ScoreError> {
     }
 }
 
+fn is_articulation(token: &str) -> bool {
+    matches!(token, "default" | "stacc" | "leg")
+}
+
 fn parse_articulation(line: usize, token: &str) -> Result<Articulation, ScoreError> {
     match token {
         "default" => Ok(Articulation::Default),
-        "staccato" => Ok(Articulation::Staccato),
-        "legato" => Ok(Articulation::Legato),
+        "stacc" => Ok(Articulation::Staccato),
+        "leg" => Ok(Articulation::Legato),
         _ => Err(err(line, format!("invalid articulation `{token}`")))
     }
 }
@@ -383,6 +360,7 @@ fn err(line: usize, message: impl Into<String>) -> ScoreError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_helpers::pitch;
 
     #[test]
     fn parses_main() {
@@ -441,9 +419,8 @@ instrument piano
 measure a-1
     dynamic p fade
     sustain begin
-    note 41 4
-    snote 43
-    note 42 8 staccato
+    note 41 43 4
+    note 42 8 stacc
     note 43 8
     note 43 nat 4
 measure
@@ -486,11 +463,7 @@ measure
                 SpannedCommand {
                     line: 5,
                     command: Command::Note {
-                        pitch: Pitch {
-                            octave: 4,
-                            degree: 1
-                        },
-                        modifier: None,
+                        pitches: vec![pitch(4, 1, None), pitch(4, 3, None)],
                         dur: Frac {
                             value: 4,
                             dotted: false
@@ -500,22 +473,8 @@ measure
                 },
                 SpannedCommand {
                     line: 6,
-                    command: Command::SNote {
-                        pitch: Pitch {
-                            octave: 4,
-                            degree: 3
-                        },
-                        modifier: None
-                    }
-                },
-                SpannedCommand {
-                    line: 7,
                     command: Command::Note {
-                        pitch: Pitch {
-                            octave: 4,
-                            degree: 2
-                        },
-                        modifier: None,
+                        pitches: vec![pitch(4, 2, None)],
                         dur: Frac {
                             value: 8,
                             dotted: false
@@ -524,13 +483,9 @@ measure
                     }
                 },
                 SpannedCommand {
-                    line: 8,
+                    line: 7,
                     command: Command::Note {
-                        pitch: Pitch {
-                            octave: 4,
-                            degree: 3
-                        },
-                        modifier: None,
+                        pitches: vec![pitch(4, 3, None)],
                         dur: Frac {
                             value: 8,
                             dotted: false
@@ -539,13 +494,9 @@ measure
                     }
                 },
                 SpannedCommand {
-                    line: 9,
+                    line: 8,
                     command: Command::Note {
-                        pitch: Pitch {
-                            octave: 4,
-                            degree: 3
-                        },
-                        modifier: Some(Modifier::Nat),
+                        pitches: vec![pitch(4, 3, Some(Modifier::Nat))],
                         dur: Frac {
                             value: 4,
                             dotted: false
@@ -554,30 +505,26 @@ measure
                     }
                 },
                 SpannedCommand {
-                    line: 10,
+                    line: 9,
                     command: Command::Measure { label: None }
                 },
                 SpannedCommand {
-                    line: 11,
+                    line: 10,
                     command: Command::Dynamic {
                         level: Dynamic::F,
                         fade: false
                     }
                 },
                 SpannedCommand {
-                    line: 12,
+                    line: 11,
                     command: Command::Sustain {
                         action: SustainAction::Reset
                     }
                 },
                 SpannedCommand {
-                    line: 13,
+                    line: 12,
                     command: Command::Note {
-                        pitch: Pitch {
-                            octave: 3,
-                            degree: 1
-                        },
-                        modifier: Some(Modifier::Sharp),
+                        pitches: vec![pitch(3, 1, Some(Modifier::Sharp))],
                         dur: Frac {
                             value: 4,
                             dotted: true
@@ -586,13 +533,9 @@ measure
                     }
                 },
                 SpannedCommand {
-                    line: 14,
+                    line: 13,
                     command: Command::Note {
-                        pitch: Pitch {
-                            octave: 3,
-                            degree: 1
-                        },
-                        modifier: None,
+                        pitches: vec![pitch(3, 1, None)],
                         dur: Frac {
                             value: 8,
                             dotted: false
@@ -601,7 +544,7 @@ measure
                     }
                 },
                 SpannedCommand {
-                    line: 15,
+                    line: 14,
                     command: Command::Rest {
                         dur: Frac {
                             value: 4,
@@ -610,7 +553,7 @@ measure
                     }
                 },
                 SpannedCommand {
-                    line: 16,
+                    line: 15,
                     command: Command::Sustain {
                         action: SustainAction::End
                     }

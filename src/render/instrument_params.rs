@@ -14,9 +14,9 @@ pub const DAMPER_FADE_SECS: f64 = 0.1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InstrumentClass {
-    Keyboard,
-    Strings,
-    Woodwinds,
+    Piano,
+    String,
+    Woodwind,
     Brass
 }
 
@@ -25,10 +25,10 @@ pub enum InstrumentClass {
  */
 pub fn instrument_class(instrument: &str) -> Option<InstrumentClass> {
     Some(match instrument {
-        "piano" => InstrumentClass::Keyboard,
-        "violin" | "viola" | "cello" => InstrumentClass::Strings,
-        "flute" | "clarinet" | "oboe" | "saxaphone" => InstrumentClass::Woodwinds,
-        "trumpet" | "trombone" | "horn" | "tuba" => InstrumentClass::Brass,
+        "piano" => InstrumentClass::Piano,
+        "violin" | "viola" | "cello" | "double-bass" => InstrumentClass::String,
+        "flute" | "clarinet" | "oboe" | "saxophone" | "bassoon" => InstrumentClass::Woodwind,
+        "trumpet" | "trombone" | "horn" | "euphonium" | "tuba" => InstrumentClass::Brass,
         _ => return None
     })
 }
@@ -47,15 +47,15 @@ pub struct StaccatoParams {
  */
 pub fn staccato_params(instrument: &str) -> StaccatoParams {
     match instrument_class(instrument) {
-        Some(InstrumentClass::Keyboard) => StaccatoParams {
+        Some(InstrumentClass::Piano) => StaccatoParams {
             body_secs: 0.1,
             fade_secs: 0.1
         },
-        Some(InstrumentClass::Strings) => StaccatoParams {
+        Some(InstrumentClass::String) => StaccatoParams {
             body_secs: 0.2,
             fade_secs: 0.1
         },
-        Some(InstrumentClass::Woodwinds) | Some(InstrumentClass::Brass) => StaccatoParams {
+        Some(InstrumentClass::Woodwind) | Some(InstrumentClass::Brass) => StaccatoParams {
             body_secs: 0.1,
             fade_secs: 0.1
         },
@@ -72,6 +72,36 @@ pub fn staccato_params(instrument: &str) -> StaccatoParams {
 pub fn uses_constant_velocity(instrument: &str) -> bool {
     matches!(
         instrument_class(instrument),
-        Some(InstrumentClass::Keyboard)
+        Some(InstrumentClass::Piano)
     )
+}
+
+/**
+ * Whether the renderer supports sustain pedal for the instrument.
+ */
+pub fn sustain_enabled(instrument: &str) -> bool {
+    matches!(
+        instrument_class(instrument),
+        Some(InstrumentClass::Piano)
+    )
+}
+
+/**
+ * Legato fade length.
+ */
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LegatoParams {
+    pub overlap_secs: f64
+}
+
+/**
+ * Legato overlap by instrument.
+ */
+pub fn legato_params(instrument: &str) -> Option<LegatoParams> {
+    match instrument_class(instrument) {
+        Some(InstrumentClass::String) => Some(LegatoParams {
+            overlap_secs: 0.1
+        }),
+        _ => None
+    }
 }

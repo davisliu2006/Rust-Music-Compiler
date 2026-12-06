@@ -36,6 +36,15 @@ pub struct Frac {
     pub dotted: bool
 }
 
+/**
+ * One pitch in a note command.
+ */
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NotePitch {
+    pub pitch: Pitch,
+    pub modifier: Option<Modifier>
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
     Instrument {
@@ -58,14 +67,10 @@ pub enum Command {
         mode: Mode
     },
     Note {
-        pitch: Pitch,
-        modifier: Option<Modifier>,
+        /** One or more simultaneous pitches. */
+        pitches: Vec<NotePitch>,
         dur: Frac,
         articulation: Articulation
-    },
-    SNote {
-        pitch: Pitch,
-        modifier: Option<Modifier>
     },
     Tie {
         dur: Frac
@@ -97,7 +102,6 @@ impl Command {
             Command::Time { .. } => "time",
             Command::Key { .. } => "key",
             Command::Note { .. } => "note",
-            Command::SNote { .. } => "snote",
             Command::Tie { .. } => "tie",
             Command::Rest { .. } => "rest",
             Command::Dynamic { .. } => "dynamic",
