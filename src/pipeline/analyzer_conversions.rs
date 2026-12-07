@@ -82,7 +82,7 @@ pub(crate) fn resolve_modifier(
  * Key-signature accidental for a scale degree, if any.
  */
 fn key_signature_modifier(degree: u8, key: KeyState) -> Option<Modifier> {
-    let letter = scale_letters(key)[(degree as usize)-1];
+    let letter = scale_letters(key)[usize::from(degree)-1];
     key_signature_accidentals(key).get(&letter).copied()
 }
 
@@ -90,7 +90,7 @@ fn key_signature_modifier(degree: u8, key: KeyState) -> Option<Modifier> {
  * Convert a relative pitch and accidental to a MIDI note number.
  */
 pub(crate) fn pitch_to_midi(pitch: Pitch, applied: Option<Modifier>, key: KeyState) -> Option<u8> {
-    let letter = scale_letters(key)[(pitch.degree as usize) - 1];
+    let letter = scale_letters(key)[usize::from(pitch.degree)-1];
     let mut pc = letter_pc(letter);
     match applied {
         Some(Modifier::Sharp) => pc += 1,
@@ -109,7 +109,7 @@ pub(crate) fn pitch_to_midi(pitch: Pitch, applied: Option<Modifier>, key: KeySta
     }
 
     // normalize pc into 0..12 and carry octave
-    let mut octave = pitch.octave as i16;
+    let mut octave = i16::from(pitch.octave);
     while pc < 0 {
         pc += 12;
         octave -= 1;
@@ -233,11 +233,12 @@ fn key_signature_accidentals(key: KeyState) -> HashMap<KeyLetter, Modifier> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_helpers::{approx_eq_time, frac};
 
     #[test]
     fn frac_to_beats_matches_note_lengths() {
-        assert!((frac_to_beats(Frac { value: 4, dotted: false }) - 1.0).abs() < 1e-9);
-        assert!((frac_to_beats(Frac { value: 8, dotted: false }) - 0.5).abs() < 1e-9);
-        assert!((frac_to_beats(Frac { value: 4, dotted: true }) - 1.5).abs() < 1e-9);
+        assert!(approx_eq_time(frac_to_beats(frac(4, false)), 1.0));
+        assert!(approx_eq_time(frac_to_beats(frac(8, false)), 0.5));
+        assert!(approx_eq_time(frac_to_beats(frac(4, true)), 1.5));
     }
 }

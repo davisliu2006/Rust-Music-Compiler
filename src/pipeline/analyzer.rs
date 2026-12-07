@@ -565,21 +565,10 @@ fn analyze_err(
 mod tests {
     use super::*;
     use crate::test_helpers::{
-        frac, measure, measure_part as part, measure_project as project, pitch, spanned
+        approx_eq_time, default_note, default_rest, frac, measure, measure_part as part,
+        measure_project as project, note, pitch, rest, spanned
     };
-    use crate::types::command::{Frac, KeyLetter, Mode, NotePitch};
-
-    fn note(
-        pitches: Vec<NotePitch>,
-        dur: Frac,
-        articulation: Articulation
-    ) -> Command {
-        Command::Note {
-            pitches,
-            dur,
-            articulation
-        }
-    }
+    use crate::types::command::{KeyLetter, Mode};
 
     #[test]
     fn analyzes_project() {
@@ -682,12 +671,7 @@ mod tests {
                                     Articulation::Default
                                 )
                             ),
-                            spanned(
-                                12,
-                                Command::Rest {
-                                    dur: frac(4, false)
-                                }
-                            )
+                            default_rest(12)
                         ]
                     )
                 ]
@@ -701,8 +685,8 @@ mod tests {
         assert_eq!(events.events[1].midi, 63);
         assert_eq!(events.events[2].midi, 67);
         for event in &events.events[0..3] {
-            assert!((event.start - 0.0).abs() < 1e-9);
-            assert!((event.duration - 0.6).abs() < 1e-9); // quarter at 100 bpm
+            assert!(approx_eq_time(event.start, 0.0));
+            assert!(approx_eq_time(event.duration, 0.6)); // quarter at 100 bpm
         }
         assert_eq!(events.events[3].midi, 62);
         assert_eq!(events.events[3].articulation, Articulation::Staccato);
@@ -712,7 +696,7 @@ mod tests {
         assert_eq!(events.events[6].midi, 49);
         assert_eq!(events.events[7].midi, 48);
         // 2× 3/4 at 100 bpm → 3.6s (includes trailing quarter rest)
-        assert!((events.duration - 3.6).abs() < 1e-9);
+        assert!(approx_eq_time(events.duration, 3.6));
     }
 
     #[test]
@@ -748,32 +732,15 @@ mod tests {
                                 action: SustainAction::Begin
                             }
                         ),
-                        spanned(
-                            4,
-                            note(
-                                vec![pitch(4, 1, None)],
-                                frac(4, false),
-                                Articulation::Default
-                            )
-                        ),
-                        spanned(
-                            5,
-                            Command::Rest {
-                                dur: frac(4, false)
-                            }
-                        ),
+                        default_note(4),
+                        default_rest(5),
                         spanned(
                             6,
                             Command::Sustain {
                                 action: SustainAction::End
                             }
                         ),
-                        spanned(
-                            7,
-                            Command::Rest {
-                                dur: frac(2, false)
-                            }
-                        )
+                        spanned(7, rest(frac(2, false)))
                     ]
                 )]
             )]
@@ -781,8 +748,8 @@ mod tests {
         let events = analyze(linked).unwrap();
 
         assert_eq!(events.events.len(), 1);
-        assert!((events.events[0].duration - 1.0).abs() < 1e-9);
-        assert!((events.events[0].sustain_len - 1.0).abs() < 1e-9);
+        assert!(approx_eq_time(events.events[0].duration, 1.0));
+        assert!(approx_eq_time(events.events[0].sustain_len, 1.0));
     }
 
     #[test]
@@ -826,12 +793,7 @@ mod tests {
                                 Articulation::Default
                             )
                         ),
-                        spanned(
-                            5,
-                            Command::Rest {
-                                dur: frac(2, false)
-                            }
-                        )
+                        spanned(5, rest(frac(2, false)))
                     ]
                 )]
             )]

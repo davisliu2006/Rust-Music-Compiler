@@ -1,4 +1,4 @@
-# rust-music-compiler
+# Rust-Music-Compiler
 
 This project aims to compile a text-based music definition format into a playable file.
 

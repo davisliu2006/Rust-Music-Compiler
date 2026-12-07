@@ -360,7 +360,7 @@ fn err(line: usize, message: impl Into<String>) -> ScoreError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_helpers::pitch;
+    use crate::test_helpers::{default_rest, frac, note, pitch, rest, spanned};
 
     #[test]
     fn parses_main() {
@@ -376,38 +376,29 @@ measure b_2
         assert_eq!(
             commands,
             vec![
-                SpannedCommand {
-                    line: 1,
-                    command: Command::Measure {
+                spanned(
+                    1,
+                    Command::Measure {
                         label: Some("a-1".into())
                     }
-                },
-                SpannedCommand {
-                    line: 2,
-                    command: Command::Tempo { bpm: 100.0 }
-                },
-                SpannedCommand {
-                    line: 3,
-                    command: Command::Time { num: 3, denom: 4 }
-                },
-                SpannedCommand {
-                    line: 4,
-                    command: Command::Key {
+                ),
+                spanned(2, Command::Tempo { bpm: 100.0 }),
+                spanned(3, Command::Time { num: 3, denom: 4 }),
+                spanned(
+                    4,
+                    Command::Key {
                         tonic: KeyLetter::C,
                         modifier: None,
                         mode: Mode::Minor
                     }
-                },
-                SpannedCommand {
-                    line: 5,
-                    command: Command::Measure {
+                ),
+                spanned(
+                    5,
+                    Command::Measure {
                         label: Some("b_2".into())
                     }
-                },
-                SpannedCommand {
-                    line: 6,
-                    command: Command::Time { num: 4, denom: 4 }
-                }
+                ),
+                spanned(6, Command::Time { num: 4, denom: 4 })
             ]
         );
     }
@@ -435,129 +426,100 @@ measure
         assert_eq!(
             commands,
             vec![
-                SpannedCommand {
-                    line: 1,
-                    command: Command::Instrument {
+                spanned(
+                    1,
+                    Command::Instrument {
                         name: "piano".into()
                     }
-                },
-                SpannedCommand {
-                    line: 2,
-                    command: Command::Measure {
+                ),
+                spanned(
+                    2,
+                    Command::Measure {
                         label: Some("a-1".into())
                     }
-                },
-                SpannedCommand {
-                    line: 3,
-                    command: Command::Dynamic {
+                ),
+                spanned(
+                    3,
+                    Command::Dynamic {
                         level: Dynamic::P,
                         fade: true
                     }
-                },
-                SpannedCommand {
-                    line: 4,
-                    command: Command::Sustain {
+                ),
+                spanned(
+                    4,
+                    Command::Sustain {
                         action: SustainAction::Begin
                     }
-                },
-                SpannedCommand {
-                    line: 5,
-                    command: Command::Note {
-                        pitches: vec![pitch(4, 1, None), pitch(4, 3, None)],
-                        dur: Frac {
-                            value: 4,
-                            dotted: false
-                        },
-                        articulation: Articulation::Default
-                    }
-                },
-                SpannedCommand {
-                    line: 6,
-                    command: Command::Note {
-                        pitches: vec![pitch(4, 2, None)],
-                        dur: Frac {
-                            value: 8,
-                            dotted: false
-                        },
-                        articulation: Articulation::Staccato
-                    }
-                },
-                SpannedCommand {
-                    line: 7,
-                    command: Command::Note {
-                        pitches: vec![pitch(4, 3, None)],
-                        dur: Frac {
-                            value: 8,
-                            dotted: false
-                        },
-                        articulation: Articulation::Default
-                    }
-                },
-                SpannedCommand {
-                    line: 8,
-                    command: Command::Note {
-                        pitches: vec![pitch(4, 3, Some(Modifier::Nat))],
-                        dur: Frac {
-                            value: 4,
-                            dotted: false
-                        },
-                        articulation: Articulation::Default
-                    }
-                },
-                SpannedCommand {
-                    line: 9,
-                    command: Command::Measure { label: None }
-                },
-                SpannedCommand {
-                    line: 10,
-                    command: Command::Dynamic {
+                ),
+                spanned(
+                    5,
+                    note(
+                        vec![pitch(4, 1, None), pitch(4, 3, None)],
+                        frac(4, false),
+                        Articulation::Default
+                    )
+                ),
+                spanned(
+                    6,
+                    note(
+                        vec![pitch(4, 2, None)],
+                        frac(8, false),
+                        Articulation::Staccato
+                    )
+                ),
+                spanned(
+                    7,
+                    note(
+                        vec![pitch(4, 3, None)],
+                        frac(8, false),
+                        Articulation::Default
+                    )
+                ),
+                spanned(
+                    8,
+                    note(
+                        vec![pitch(4, 3, Some(Modifier::Nat))],
+                        frac(4, false),
+                        Articulation::Default
+                    )
+                ),
+                spanned(9, Command::Measure { label: None }),
+                spanned(
+                    10,
+                    Command::Dynamic {
                         level: Dynamic::F,
                         fade: false
                     }
-                },
-                SpannedCommand {
-                    line: 11,
-                    command: Command::Sustain {
+                ),
+                spanned(
+                    11,
+                    Command::Sustain {
                         action: SustainAction::Reset
                     }
-                },
-                SpannedCommand {
-                    line: 12,
-                    command: Command::Note {
-                        pitches: vec![pitch(3, 1, Some(Modifier::Sharp))],
-                        dur: Frac {
-                            value: 4,
-                            dotted: true
-                        },
-                        articulation: Articulation::Default
-                    }
-                },
-                SpannedCommand {
-                    line: 13,
-                    command: Command::Note {
-                        pitches: vec![pitch(3, 1, None)],
-                        dur: Frac {
-                            value: 8,
-                            dotted: false
-                        },
-                        articulation: Articulation::Default
-                    }
-                },
-                SpannedCommand {
-                    line: 14,
-                    command: Command::Rest {
-                        dur: Frac {
-                            value: 4,
-                            dotted: false
-                        }
-                    }
-                },
-                SpannedCommand {
-                    line: 15,
-                    command: Command::Sustain {
+                ),
+                spanned(
+                    12,
+                    note(
+                        vec![pitch(3, 1, Some(Modifier::Sharp))],
+                        frac(4, true),
+                        Articulation::Default
+                    )
+                ),
+                spanned(
+                    13,
+                    note(
+                        vec![pitch(3, 1, None)],
+                        frac(8, false),
+                        Articulation::Default
+                    )
+                ),
+                default_rest(14),
+                spanned(
+                    15,
+                    Command::Sustain {
                         action: SustainAction::End
                     }
-                }
+                )
             ]
         );
     }
@@ -582,18 +544,18 @@ measure 1
         assert_eq!(
             commands,
             vec![
-                SpannedCommand {
-                    line: 1,
-                    command: Command::Measure {
+                spanned(
+                    1,
+                    Command::Measure {
                         label: Some("x".into())
                     }
-                },
-                SpannedCommand {
-                    line: 2,
-                    command: Command::Repeat {
+                ),
+                spanned(
+                    2,
+                    Command::Repeat {
                         label: "y".into()
                     }
-                }
+                )
             ]
         );
     }
@@ -632,14 +594,6 @@ rest 4;
                 fade: false
             }
         );
-        assert_eq!(
-            commands[5].command,
-            Command::Rest {
-                dur: Frac {
-                    value: 4,
-                    dotted: false
-                }
-            }
-        );
+        assert_eq!(commands[5].command, rest(frac(4, false)));
     }
 }

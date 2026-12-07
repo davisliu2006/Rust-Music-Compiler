@@ -78,7 +78,7 @@ pub fn pitch_shift(
         return input.to_vec();
     }
 
-    let ratio = 2f64.powf(f64::from(semitones) / 12.0);
+    let ratio = f64::powf(2.0, f64::from(semitones) / 12.0);
     let ratios = vec![ratio; pitch_frames.len()];
     let channels = [input.to_vec()];
     let shifted = psola::shift_with_track(
@@ -103,6 +103,7 @@ pub fn fit_duration(samples: &mut Vec<f32>, len: usize) {
 #[cfg(test)]
 mod tests {
     use super::{analyze_pitch, fit_duration, pitch_shift, PitchCache};
+    use crate::test_helpers::approx_eq_sample;
     use std::f64::consts::PI;
     use std::path::Path;
 
@@ -129,7 +130,7 @@ mod tests {
         let input = sine(sr, f0, 0.5);
         let frames = analyze_pitch(&input, sr);
         let up = pitch_shift(&input, 3, sr, &frames);
-        let expect = f0 * 2f64.powf(3.0 / 12.0);
+        let expect = f0 * f64::powf(2.0, 3.0 / 12.0);
         let measured = rough_pitch(&up, sr, expect);
         let cents = 1200.0 * (measured / expect).log2();
         assert!(cents.abs() < 30.0, "got {measured} Hz, want ~{expect} Hz ({cents} cents)");
@@ -140,7 +141,7 @@ mod tests {
         let mut samples = vec![1.0; 100];
         fit_duration(&mut samples, 50);
         assert_eq!(samples.len(), 50);
-        assert!((samples[49] - 1.0).abs() < 1e-5);
+        assert!(approx_eq_sample(f64::from(samples[49]), 1.0));
     }
 
     #[test]
@@ -164,10 +165,10 @@ mod tests {
         let mut best_lag = lo;
         let mut best = f64::MIN;
         for lag in lo..=hi.max(lo) {
-            let mut s = 0.0f64;
+            let mut s: f64 = 0.0;
             let mut i = 0;
             while i + lag < seg.len() {
-                s += (seg[i] * seg[i + lag]) as f64;
+                s += f64::from(seg[i] * seg[i + lag]);
                 i += 1;
             }
             if s > best {

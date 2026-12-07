@@ -43,7 +43,7 @@ pub fn render_pcm(
         project_end = project_end.max(event.start + event.duration + sustain);
     }
     let total = ((project_end * sr).ceil() as usize).max(1);
-    let mut mix = vec![0.0f32; total];
+    let mut mix: Vec<f32> = vec![0.0; total];
 
     for event in &project.events {
         if event.duration <= 0.0 {

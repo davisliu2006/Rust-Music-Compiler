@@ -26,26 +26,37 @@ pub fn pitch(octave: u8, degree: u8, modifier: Option<Modifier>) -> NotePitch {
     }
 }
 
+pub fn note(
+    pitches: Vec<NotePitch>,
+    dur: Frac,
+    articulation: Articulation
+) -> Command {
+    Command::Note {
+        pitches,
+        dur,
+        articulation
+    }
+}
+
+pub fn rest(dur: Frac) -> Command {
+    Command::Rest { dur }
+}
+
 /** Default quarter note at pitch 4/1. */
-pub fn note(line: usize) -> SpannedCommand {
+pub fn default_note(line: usize) -> SpannedCommand {
     spanned(
         line,
-        Command::Note {
-            pitches: vec![pitch(4, 1, None)],
-            dur: frac(4, false),
-            articulation: Articulation::Default
-        }
+        note(
+            vec![pitch(4, 1, None)],
+            frac(4, false),
+            Articulation::Default
+        )
     )
 }
 
 /** Default quarter rest. */
-pub fn rest(line: usize) -> SpannedCommand {
-    spanned(
-        line,
-        Command::Rest {
-            dur: frac(4, false)
-        }
-    )
+pub fn default_rest(line: usize) -> SpannedCommand {
+    spanned(line, rest(frac(4, false)))
 }
 
 pub fn measure(label: &str, line: usize, commands: Vec<SpannedCommand>) -> Measure {
@@ -101,4 +112,14 @@ pub fn temp_root(name: &str) -> PathBuf {
 
 pub fn write(root: &Path, name: &str, contents: &str) {
     fs::write(root.join(name), contents).unwrap();
+}
+
+pub fn approx_eq(actual: f64, expected: f64, eps: f64) -> bool {
+    (actual - expected).abs() < eps
+}
+pub fn approx_eq_time(actual: f64, expected: f64) -> bool {
+    approx_eq(actual, expected, 1e-9)
+}
+pub fn approx_eq_sample(actual: f64, expected: f64) -> bool {
+    approx_eq(actual, expected, 1e-5)
 }

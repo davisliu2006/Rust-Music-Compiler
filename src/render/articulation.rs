@@ -118,15 +118,19 @@ mod tests {
     };
     use crate::render::instrument_params::{staccato_params, DEFAULT_FADE_SECS};
     use crate::render::DEFAULT_SAMPLE_RATE;
+    use crate::test_helpers::approx_eq_sample;
 
     #[test]
     fn default_fade_decays_tail() {
         let sr = DEFAULT_SAMPLE_RATE;
-        let mut samples = vec![1.0f32; sr as usize / 10];
+        let mut samples: Vec<f32> = vec![1.0; sr as usize / 10];
         apply_default_fade(&mut samples, sr);
         let fade = ((DEFAULT_FADE_SECS * f64::from(sr)).round() as usize).max(1);
         let body_end = samples.len() - fade;
-        assert!((samples[body_end.saturating_sub(1)] - 1.0).abs() < 1e-5);
+        assert!(approx_eq_sample(
+            f64::from(samples[body_end.saturating_sub(1)]),
+            1.0
+        ));
         assert!(samples.last().copied().unwrap_or(1.0).abs() < 0.02);
     }
 
@@ -135,12 +139,12 @@ mod tests {
         let sr = DEFAULT_SAMPLE_RATE;
         let instrument = "piano";
         let params = staccato_params(instrument);
-        let mut samples = vec![1.0f32; sr as usize];
+        let mut samples: Vec<f32> = vec![1.0; sr as usize];
         apply_staccato(&mut samples, sr, instrument);
         let body = ((params.body_secs * f64::from(sr)).round() as usize).max(1);
         let fade = ((params.fade_secs * f64::from(sr)).round() as usize).max(1);
         assert_eq!(samples.len(), body + fade);
-        assert!((samples[body / 2] - 1.0).abs() < 1e-5);
+        assert!(approx_eq_sample(f64::from(samples[body / 2]), 1.0));
         assert!(samples.last().copied().unwrap_or(1.0).abs() < 0.02);
     }
 
@@ -149,7 +153,7 @@ mod tests {
         let sr = DEFAULT_SAMPLE_RATE;
         let instrument = "violin";
         let params = staccato_params(instrument);
-        let mut samples = vec![1.0f32; sr as usize];
+        let mut samples: Vec<f32> = vec![1.0; sr as usize];
         apply_staccato(&mut samples, sr, instrument);
         let body = ((params.body_secs * f64::from(sr)).round() as usize).max(1);
         let mid_fade = body + (samples.len() - body) / 2;
@@ -159,19 +163,19 @@ mod tests {
 
     #[test]
     fn legato_fade_out_reaches_zero() {
-        let mut samples = vec![1.0f32; 11];
+        let mut samples: Vec<f32> = vec![1.0; 11];
         apply_legato_fade_out(&mut samples, 11);
-        assert!((samples[0] - 1.0).abs() < 1e-5);
-        assert!(samples[10].abs() < 1e-5);
-        assert!((samples[5] - 0.5).abs() < 1e-5);
+        assert!(approx_eq_sample(f64::from(samples[0]), 1.0));
+        assert!(approx_eq_sample(f64::from(samples[10]), 0.0));
+        assert!(approx_eq_sample(f64::from(samples[5]), 0.5));
     }
 
     #[test]
     fn legato_fade_in_starts_at_zero() {
-        let mut samples = vec![1.0f32; 11];
+        let mut samples: Vec<f32> = vec![1.0; 11];
         apply_legato_fade_in(&mut samples, 11);
-        assert!(samples[0].abs() < 1e-5);
-        assert!((samples[10] - 1.0).abs() < 1e-5);
-        assert!((samples[5] - 0.5).abs() < 1e-5);
+        assert!(approx_eq_sample(f64::from(samples[0]), 0.0));
+        assert!(approx_eq_sample(f64::from(samples[10]), 1.0));
+        assert!(approx_eq_sample(f64::from(samples[5]), 0.5));
     }
 }

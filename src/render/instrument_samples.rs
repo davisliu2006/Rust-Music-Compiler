@@ -93,8 +93,8 @@ impl InstrumentSamples {
 
         let (sample_midi, path) = match (prev, next) {
             (Some((&p, pp)), Some((&n, np))) if p != n => {
-                let dp = midi as i16 - p as i16;
-                let dn = n as i16 - midi as i16;
+                let dp = i16::from(midi) - i16::from(p);
+                let dn = i16::from(n) - i16::from(midi);
                 if dp <= dn {
                     (p, pp.as_path())
                 } else {
@@ -109,7 +109,7 @@ impl InstrumentSamples {
         Some(SampleMatch {
             sample_midi,
             path,
-            shift_semitones: midi as i16 - sample_midi as i16
+            shift_semitones: i16::from(midi) - i16::from(sample_midi)
         })
     }
 }

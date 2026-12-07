@@ -74,7 +74,7 @@ pub fn expand_repeats(mut project: MeasureProject) -> Result<MeasureProject, Sco
     // construct timeline with expanded repeats
     let mut playback = Vec::new();
     let mut taken: HashSet<usize> = HashSet::new();
-    let mut i = 0usize;
+    let mut i: usize = 0;
     while i < n {
         playback.push(i);
         if let Some((target, _)) = repeat_at[i] {
@@ -115,8 +115,8 @@ fn expand_err(
 mod tests {
     use super::*;
     use crate::test_helpers::{
-        measure as labeled_measure, measure_part as part, measure_project as project, note, rest,
-        spanned
+        default_note, measure as labeled_measure, measure_part as part, measure_project as project,
+        default_rest, spanned
     };
     use crate::types::command::SpannedCommand;
 
@@ -141,9 +141,9 @@ mod tests {
             vec![part(
                 "piano",
                 vec![
-                    labeled_measure("a", 1, vec![note(2)]),
-                    labeled_measure("b", 3, vec![rest(4)]),
-                    labeled_measure("c", 5, vec![note(6)])
+                    labeled_measure("a", 1, vec![default_note(2)]),
+                    labeled_measure("b", 3, vec![default_rest(4)]),
+                    labeled_measure("c", 5, vec![default_note(6)])
                 ]
             )]
         );
@@ -161,11 +161,11 @@ mod tests {
 
         let piano_ms = &expanded.parts[0].measures;
         assert_eq!(piano_ms.len(), 5);
-        assert_eq!(piano_ms[0].commands, vec![note(2)]);
-        assert_eq!(piano_ms[1].commands, vec![rest(4)]);
-        assert_eq!(piano_ms[2].commands, vec![note(2)]);
-        assert_eq!(piano_ms[3].commands, vec![rest(4)]);
-        assert_eq!(piano_ms[4].commands, vec![note(6)]);
+        assert_eq!(piano_ms[0].commands, vec![default_note(2)]);
+        assert_eq!(piano_ms[1].commands, vec![default_rest(4)]);
+        assert_eq!(piano_ms[2].commands, vec![default_note(2)]);
+        assert_eq!(piano_ms[3].commands, vec![default_rest(4)]);
+        assert_eq!(piano_ms[4].commands, vec![default_note(6)]);
     }
 
     #[test]
@@ -178,8 +178,8 @@ mod tests {
             vec![part(
                 "piano",
                 vec![
-                    labeled_measure("a", 1, vec![note(2)]),
-                    labeled_measure("b", 3, vec![rest(4)])
+                    labeled_measure("a", 1, vec![default_note(2)]),
+                    labeled_measure("b", 3, vec![default_rest(4)])
                 ]
             )]
         );

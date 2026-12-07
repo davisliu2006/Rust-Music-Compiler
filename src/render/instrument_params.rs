@@ -1,5 +1,5 @@
 /*!
- * Per-instrument-class render paramaters.
+ * Per-instrument-class render parameters.
  */
 
 /**

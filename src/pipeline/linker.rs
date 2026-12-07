@@ -122,7 +122,7 @@ fn derive_block_order(
 
     // construct dependency graph
     let mut adj: Vec<HashSet<usize>> = vec![HashSet::new(); n];
-    let mut indegree = vec![0usize; n];
+    let mut indegree: Vec<usize> = vec![0; n];
     {
         let mut add_edge = |from: usize, to: usize| {
             if adj[from].insert(to) {
@@ -359,7 +359,7 @@ fn split_blocks(
 mod tests {
     use super::*;
     use crate::test_helpers::{
-        command_part as part, command_project as project_with, note, rest, spanned
+        command_part as part, command_project as project_with, default_note, measure, default_rest, spanned
     };
 
     fn labeled(line: usize, label: &str) -> SpannedCommand {
@@ -386,7 +386,7 @@ mod tests {
         ];
         let piano = part(
             "piano",
-            vec![labeled(2, "1"), note(3), labeled(4, "3"), rest(5)]
+            vec![labeled(2, "1"), default_note(3), labeled(4, "3"), default_rest(5)]
         );
 
         let linked = link(project_with(main, vec![piano])).unwrap();
@@ -394,7 +394,7 @@ mod tests {
 
         assert_eq!(measures.len(), 3);
         assert_eq!(measures[0].label, "1");
-        assert_eq!(measures[0].commands, vec![note(3)]);
+        assert_eq!(measures[0].commands, vec![default_note(3)]);
         assert_eq!(measures[0].kind, MeasureKind::Source { line: 2 });
 
         assert_eq!(measures[1].label, "2");
@@ -402,7 +402,7 @@ mod tests {
         assert_eq!(measures[1].kind, MeasureKind::WholeRest);
 
         assert_eq!(measures[2].label, "3");
-        assert_eq!(measures[2].commands, vec![rest(5)]);
+        assert_eq!(measures[2].commands, vec![default_rest(5)]);
         assert_eq!(measures[2].kind, MeasureKind::Source { line: 4 });
     }
 
@@ -417,11 +417,11 @@ mod tests {
             "piano",
             vec![
                 labeled(2, "1"),
-                note(3),
+                default_note(3),
                 labeled(4, "2"),
-                note(5),
+                default_note(5),
                 labeled(6, "3"),
-                rest(7)
+                default_rest(7)
             ]
         );
 
@@ -429,21 +429,17 @@ mod tests {
         assert_eq!(
             linked.main,
             vec![
-                Measure {
-                    label: "1".into(),
-                    kind: MeasureKind::Source { line: 1 },
-                    commands: vec![spanned(2, Command::Tempo { bpm: 100.0 })]
-                },
+                measure(
+                    "1",
+                    1,
+                    vec![spanned(2, Command::Tempo { bpm: 100.0 })]
+                ),
                 Measure {
                     label: "2".into(),
                     kind: MeasureKind::EmptyMain,
                     commands: vec![]
                 },
-                Measure {
-                    label: "3".into(),
-                    kind: MeasureKind::Source { line: 3 },
-                    commands: vec![]
-                }
+                measure("3", 3, vec![])
             ]
         );
     }
@@ -453,11 +449,11 @@ mod tests {
         let main = vec![labeled(1, "1"), labeled(2, "3")];
         let piano = part(
             "piano",
-            vec![labeled(2, "1"), note(3), labeled(4, "2"), note(5)]
+            vec![labeled(2, "1"), default_note(3), labeled(4, "2"), default_note(5)]
         );
         let violin = part(
             "violin",
-            vec![labeled(2, "2"), note(3), labeled(4, "3"), rest(5)]
+            vec![labeled(2, "2"), default_note(3), labeled(4, "3"), default_rest(5)]
         );
 
         let linked = link(project_with(main, vec![piano, violin])).unwrap();
@@ -478,7 +474,7 @@ mod tests {
         ];
         let piano = part(
             "piano",
-            vec![labeled(1, "a"), note(2), labeled(3, "b"), rest(4)]
+            vec![labeled(1, "a"), default_note(2), labeled(3, "b"), default_rest(4)]
         );
 
         let linked = link(project_with(main, vec![piano])).unwrap();
@@ -490,10 +486,10 @@ mod tests {
 
         let piano_ms = &linked.parts[0].measures;
         assert_eq!(piano_ms.len(), 3);
-        assert_eq!(piano_ms[0].commands, vec![note(2)]);
+        assert_eq!(piano_ms[0].commands, vec![default_note(2)]);
         assert_eq!(piano_ms[1].kind, MeasureKind::WholeRest);
         assert_eq!(piano_ms[1].label, "");
-        assert_eq!(piano_ms[2].commands, vec![rest(4)]);
+        assert_eq!(piano_ms[2].commands, vec![default_rest(4)]);
     }
 
     #[test]
@@ -503,22 +499,22 @@ mod tests {
             "piano",
             vec![
                 labeled(1, "a"),
-                note(2),
+                default_note(2),
                 unlabeled(3),
-                note(4),
+                default_note(4),
                 labeled(5, "b"),
-                rest(6)
+                default_rest(6)
             ]
         );
         let violin = part(
             "violin",
             vec![
                 labeled(1, "a"),
-                note(2),
+                default_note(2),
                 unlabeled(3),
-                rest(4),
+                default_rest(4),
                 labeled(5, "b"),
-                note(6)
+                default_note(6)
             ]
         );
 
@@ -529,8 +525,8 @@ mod tests {
         assert_eq!(linked.main[1].kind, MeasureKind::EmptyMain);
         assert_eq!(linked.main[2].label, "b");
 
-        assert_eq!(linked.parts[0].measures[1].commands, vec![note(4)]);
-        assert_eq!(linked.parts[1].measures[1].commands, vec![rest(4)]);
+        assert_eq!(linked.parts[0].measures[1].commands, vec![default_note(4)]);
+        assert_eq!(linked.parts[1].measures[1].commands, vec![default_rest(4)]);
     }
 
     #[test]
@@ -598,11 +594,11 @@ mod tests {
             "piano",
             vec![
                 labeled(1, "a"),
-                note(2),
+                default_note(2),
                 labeled(3, "b"),
-                rest(4),
+                default_rest(4),
                 labeled(5, "c"),
-                note(6)
+                default_note(6)
             ]
         );
 
