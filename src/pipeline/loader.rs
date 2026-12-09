@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use crate::pipeline::parser::parse_str;
 use crate::types::command::{Command, SpannedCommand};
 use crate::types::error::ScoreError;
-use crate::types::project::{CommandProject, CommandPart};
+use crate::types::project::{CommandPart, CommandProject};
 
 /**
  * Load a score directory into a CommandProject.

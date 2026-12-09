@@ -3,7 +3,7 @@
  */
 
 pub mod analyzer;
-mod analyzer_conversions;
+pub(crate) mod analyzer_conversions;
 pub mod expand_repeats;
 pub mod linker;
 mod linker_helpers;

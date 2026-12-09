@@ -8,6 +8,8 @@ target/
 
 # files
 .DS_Store
+examples/**/*.ly
+examples/**/*.pdf
 examples/**/*.wav
 
 #extensions

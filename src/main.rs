@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use clap::Parser;
 use music_compiler::{
-    analyze, expand_repeats, link, load, render_wav, DEFAULT_SAMPLE_RATE
+    analyze, expand_repeats, link, load, render_wav, write_pdf, DEFAULT_SAMPLE_RATE
 };
 
 #[derive(Parser, Debug)]
@@ -13,13 +13,13 @@ struct Args {
     /** Score directory containing main.score and part files. */
     input: PathBuf,
 
-    /** Output WAV path (defaults to <input>/out.wav). */
-    #[arg(short = 'o', long = "out")]
-    out: Option<PathBuf>,
-
     /** Sample bank directory. Default: <crate root>/assets/filtered. */
     #[arg(long = "bank")]
-    bank: Option<PathBuf>
+    bank: Option<PathBuf>,
+
+    /** Write PDF (via LilyPond) instead of WAV. */
+    #[arg(long = "pdf-only")]
+    pdf_only: bool
 }
 
 fn default_bank() -> PathBuf {
@@ -28,10 +28,6 @@ fn default_bank() -> PathBuf {
 
 fn main() -> ExitCode {
     let args = Args::parse();
-    let out = args
-        .out
-        .unwrap_or_else(|| args.input.join("out.wav"));
-    let bank = args.bank.unwrap_or_else(default_bank);
     let started = Instant::now();
 
     println!("Loading project...");
@@ -43,7 +39,7 @@ fn main() -> ExitCode {
         }
     };
 
-    println!("Analyzing project...");
+    println!("Linking parts...");
     let linked = match link(project) {
         Ok(linked) => linked,
         Err(err) => {
@@ -52,6 +48,33 @@ fn main() -> ExitCode {
         }
     };
 
+    if args.pdf_only {
+        println!("Writing PDF...");
+        return match write_pdf(&linked) {
+            Ok(paths) => {
+                let joined = paths
+                    .iter()
+                    .map(|p| p.display().to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                println!(
+                    "Wrote {} in {:.2} seconds",
+                    joined,
+                    started.elapsed().as_secs_f64()
+                );
+                ExitCode::SUCCESS
+            }
+            Err(err) => {
+                eprintln!("Error: {err}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+
+    let out = args.input.join("out.wav");
+    let bank = args.bank.unwrap_or_else(default_bank);
+
+    println!("Analyzing events...");
     let expanded = match expand_repeats(linked) {
         Ok(expanded) => expanded,
         Err(err) => {
@@ -68,7 +91,7 @@ fn main() -> ExitCode {
         }
     };
 
-    println!("Rendering project...");
+    println!("Rendering audio...");
     match render_wav(&events, &bank, &out, DEFAULT_SAMPLE_RATE) {
         Ok(()) => {
             println!(

@@ -130,7 +130,7 @@ pub(crate) fn pitch_to_midi(pitch: Pitch, applied: Option<Modifier>, key: KeySta
 /**
  * Letter names for scale degrees 1–7 in the active key.
  */
-fn scale_letters(key: KeyState) -> [KeyLetter; 7] {
+pub(crate) fn scale_letters(key: KeyState) -> [KeyLetter; 7] {
     const ORDER: [KeyLetter; 7] = [
         KeyLetter::A,
         KeyLetter::B,
@@ -159,7 +159,7 @@ fn scale_letters(key: KeyState) -> [KeyLetter; 7] {
 /**
  * Pitch class of a natural letter name (C = 0).
  */
-fn letter_pc(letter: KeyLetter) -> i16 {
+pub(crate) fn letter_pc(letter: KeyLetter) -> i16 {
     match letter {
         KeyLetter::C => 0,
         KeyLetter::D => 2,

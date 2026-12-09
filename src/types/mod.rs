@@ -6,10 +6,12 @@ pub mod command;
 pub mod error;
 pub mod event;
 pub mod project;
+pub mod score_config;
 
 pub use command::{Command, SpannedCommand};
 pub use error::ScoreError;
 pub use event::{EventProject, NoteEvent};
 pub use project::{
-    CommandProject, Measure, MeasureKind, MeasurePart, MeasureProject, CommandPart
+    CommandPart, CommandProject, Measure, MeasureKind, MeasurePart, MeasureProject
 };
+pub use score_config::{load_score_config, ScoreConfig, ScoreOutput, ScorePartRef};

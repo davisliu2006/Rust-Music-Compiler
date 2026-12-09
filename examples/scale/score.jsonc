@@ -1,0 +1,12 @@
+{
+  "title": "Scale",
+  "author": "Generated",
+  "scores": {
+    "piano": {
+      "parts": [
+        { "id": "piano-right", "title": "" },
+        { "id": "piano-left", "title": "" }
+      ]
+    }
+  }
+}

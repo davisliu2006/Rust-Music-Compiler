@@ -1,0 +1,19 @@
+{
+  "title": "Instrument Test",
+  "author": "Generated",
+  "scores": {
+    "master": {
+      "parts": [
+        { "id": "clarinet" },
+        { "id": "violin" },
+        { "id": "horn" },
+        { "id": "piano" }
+      ]
+    },
+    "piano": {
+      "parts": [
+        { "id": "piano", "title": "" }
+      ]
+    }
+  }
+}
