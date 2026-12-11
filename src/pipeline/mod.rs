@@ -5,6 +5,7 @@
 pub mod analyzer;
 pub(crate) mod analyzer_conversions;
 pub mod expand_repeats;
+pub mod instrument_params;
 pub mod linker;
 mod linker_helpers;
 pub mod loader;

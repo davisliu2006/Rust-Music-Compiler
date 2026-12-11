@@ -102,15 +102,16 @@ pub fn fit_duration(samples: &mut Vec<f32>, len: usize) {
 
 #[cfg(test)]
 mod tests {
-    use super::{analyze_pitch, fit_duration, pitch_shift, PitchCache};
-    use crate::test_helpers::approx_eq_sample;
     use std::f64::consts::PI;
     use std::path::Path;
+
+    use super::{analyze_pitch, fit_duration, pitch_shift, PitchCache};
+    use crate::test_helpers::approx_eq_sample;
 
     fn sine(sr: u32, hz: f64, secs: f64) -> Vec<f32> {
         let n = (f64::from(sr) * secs) as usize;
         (0..n)
-            .map(|i| (2.0 * PI * hz * i as f64 / f64::from(sr)).sin() as f32)
+            .map(|i| f64::sin(2.0 * PI * hz * i as f64 / f64::from(sr)) as f32)
             .collect()
     }
 
@@ -132,7 +133,7 @@ mod tests {
         let up = pitch_shift(&input, 3, sr, &frames);
         let expect = f0 * f64::powf(2.0, 3.0 / 12.0);
         let measured = rough_pitch(&up, sr, expect);
-        let cents = 1200.0 * (measured / expect).log2();
+        let cents = 1200.0 * f64::log2(measured / expect);
         assert!(cents.abs() < 30.0, "got {measured} Hz, want ~{expect} Hz ({cents} cents)");
     }
 

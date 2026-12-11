@@ -54,6 +54,7 @@ fn parse_command(line: usize, tokens: &[&str]) -> Result<Command, ScoreError> {
         "time" => parse_time(line, args),
         "key" => parse_key(line, args),
         "note" => parse_note(line, args),
+        "gnote" => parse_gnote(line, args),
         "tie" => parse_tie(line, args),
         "rest" => parse_rest(line, args),
         "dynamic" => parse_dynamic(line, args),
@@ -186,6 +187,25 @@ fn parse_note(line: usize, args: &[&str]) -> Result<Command, ScoreError> {
         dur,
         articulation
     })
+}
+
+fn parse_gnote(line: usize, args: &[&str]) -> Result<Command, ScoreError> {
+    let usage = "usage: gnote <pitch> [modifier]";
+    match args {
+        [raw] => Ok(Command::Gnote {
+            pitch: NotePitch {
+                pitch: parse_pitch(line, raw)?,
+                modifier: None
+            }
+        }),
+        [raw, modifier] if is_modifier(modifier) => Ok(Command::Gnote {
+            pitch: NotePitch {
+                pitch: parse_pitch(line, raw)?,
+                modifier: Some(parse_modifier(line, modifier)?)
+            }
+        }),
+        _ => Err(err(line, usage))
+    }
 }
 
 fn parse_tie(line: usize, args: &[&str]) -> Result<Command, ScoreError> {
@@ -321,7 +341,7 @@ fn parse_modifier(line: usize, token: &str) -> Result<Modifier, ScoreError> {
 }
 
 fn is_articulation(token: &str) -> bool {
-    matches!(token, "default" | "stacc" | "leg")
+    matches!(token, "default" | "stacc" | "leg" | "roll")
 }
 
 fn parse_articulation(line: usize, token: &str) -> Result<Articulation, ScoreError> {
@@ -329,6 +349,7 @@ fn parse_articulation(line: usize, token: &str) -> Result<Articulation, ScoreErr
         "default" => Ok(Articulation::Default),
         "stacc" => Ok(Articulation::Staccato),
         "leg" => Ok(Articulation::Legato),
+        "roll" => Ok(Articulation::Roll),
         _ => Err(err(line, format!("invalid articulation `{token}`")))
     }
 }
@@ -360,7 +381,7 @@ fn err(line: usize, message: impl Into<String>) -> ScoreError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_helpers::{default_rest, frac, note, pitch, rest, spanned};
+    use crate::test_helpers::{default_rest, frac, gnote, note, pitch, rest, spanned};
 
     #[test]
     fn parses_main() {
@@ -522,6 +543,24 @@ measure
                 )
             ]
         );
+    }
+
+    #[test]
+    fn parses_gnote() {
+        let commands = parse_str("gnote 42\ngnote 43 sharp\n").unwrap();
+        assert_eq!(
+            commands,
+            vec![
+                spanned(1, gnote(pitch(4, 2, None))),
+                spanned(2, gnote(pitch(4, 3, Some(Modifier::Sharp))))
+            ]
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_gnote() {
+        let err = parse_str("gnote 42 4\n").unwrap_err();
+        assert!(err.message.contains("usage: gnote"));
     }
 
     #[test]

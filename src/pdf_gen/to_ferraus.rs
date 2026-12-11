@@ -233,12 +233,20 @@ fn choose_clef(
             continue;
         }
         for spanned in &measure.commands {
-            if let Command::Note { pitches, .. } = &spanned.command {
-                for note_pitch in pitches {
-                    let written = spell_note(path, spanned.line, note_pitch, meta.key)?;
+            match &spanned.command {
+                Command::Note { pitches, .. } => {
+                    for note_pitch in pitches {
+                        let written = spell_note(path, spanned.line, note_pitch, meta.key)?;
+                        sum += u32::from(written.midi);
+                        count += 1;
+                    }
+                }
+                Command::Gnote { pitch } => {
+                    let written = spell_note(path, spanned.line, pitch, meta.key)?;
                     sum += u32::from(written.midi);
                     count += 1;
                 }
+                _ => {}
             }
         }
     }
@@ -407,6 +415,8 @@ fn convert_measure_events(
                 });
             }
             Command::Sustain { .. } => {}
+            // Audio-only for now: ferraus LilyPond export does not emit `\grace`.
+            Command::Gnote { .. } => {}
             Command::Rest { dur } => {
                 open_pitches = None;
                 let mut event = Event::rest(frac_to_divisions(*dur)?);
@@ -547,7 +557,11 @@ fn notes_event(
     match articulation {
         Articulation::Default => {}
         Articulation::Staccato => event.articulations.push("staccato".into()),
-        Articulation::Legato => event.articulations.push("legato".into())
+        Articulation::Legato => event.articulations.push("legato".into()),
+        Articulation::Roll if pitches.len() > 1 => {
+            event.articulations.push("arpeggio".into());
+        }
+        Articulation::Roll => {}
     }
     event.dynamic = dynamic;
     Ok(event)
@@ -582,6 +596,9 @@ fn mark_tuplets(events: &mut [Event]) {
     }
 }
 
+/**
+ * Call spell_pitch with error handling.
+ */
 fn spell_note(
     path: &std::path::Path,
     line: usize,
@@ -894,6 +911,42 @@ mod tests {
 
         assert_eq!(events[4].duration, 96);
         assert!(events[4].tuplet.is_none());
+    }
+
+    #[test]
+    fn marks_roll_as_arpeggio_articulation() {
+        let project = measure_project(
+            vec![measure("1", 1, vec![])],
+            vec![measure_part(
+                "piano",
+                vec![measure(
+                    "1",
+                    1,
+                    vec![
+                        spanned(
+                            2,
+                            note(
+                                vec![
+                                    pitch(4, 1, None),
+                                    pitch(4, 3, None),
+                                    pitch(4, 5, None)
+                                ],
+                                frac(1, false),
+                                Articulation::Roll
+                            )
+                        )
+                    ]
+                )]
+            )]
+        );
+        let config = ScoreConfig::default();
+        let output = ScoreOutput {
+            parts: vec![part_ref("piano", None)]
+        };
+        let score = to_ferraus(&project, &config, &output).unwrap();
+        let event = &score.parts[0].staves[0].measures[0].voices[0].events[0];
+        assert!(event.articulations.iter().any(|a| a == "arpeggio"));
+        assert!(event.dynamic.is_none());
     }
 
     #[test]

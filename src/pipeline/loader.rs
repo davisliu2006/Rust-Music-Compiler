@@ -116,6 +116,7 @@ fn validate_main(path: &Path, commands: &[SpannedCommand]) -> Result<(), ScoreEr
         match &spanned.command {
             Command::Instrument { .. }
             | Command::Note { .. }
+            | Command::Gnote { .. }
             | Command::Rest { .. }
             | Command::Tie { .. }
             | Command::Dynamic { .. }

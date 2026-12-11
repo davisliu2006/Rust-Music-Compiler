@@ -1,8 +1,12 @@
 # Rust-Music-Compiler
 
-This project aims to compile a text-based music definition format into a playable file.
+This project aims to compile a text-based music definition format into a playable file and pdf scores.
 
 ### Goals
 
 - Use a minimum sound library. Formant-preserving pitch-shifts are used to account for sparse pitch samples. Articulation changes are simulated by applying transforms.
 - The language is imperative and linear (avoids nesting) to facilitate ease of parsing.
+
+## Language
+
+[Language Documentation](docs/language.md)

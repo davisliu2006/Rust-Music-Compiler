@@ -3,6 +3,8 @@
  * Impacts amplitude and brightness.
  */
 
+use std::f64::consts::PI;
+
 const LOW_CUTOFF_HZ: f64 = 1500.0;
 const HIGH_CUTOFF_HZ: f64 = 20000.0;
 
@@ -43,7 +45,7 @@ pub fn apply_dynamics(
         alpha = 1 - e^(-2π * cutoff/sr)
         */
         let cutoff = lerp(LOW_CUTOFF_HZ, HIGH_CUTOFF_HZ, velocity);
-        let alpha = (1.0 - (-2.0*std::f64::consts::PI * cutoff/sr).exp()) as f32;
+        let alpha = (1.0 - f64::exp(-2.0*PI * cutoff/sr)) as f32;
         let filtered = prev + alpha * (*sample - prev);
         prev = filtered;
         *sample = filtered * velocity as f32;

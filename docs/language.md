@@ -1,5 +1,10 @@
 # Language Definition
 
+1. [Overview](#overview)
+1. [Types and Enums](#types-and-enums)
+1. [Commands](#commands-1)
+1. [Example](#example)
+
 ## Overview
 
 ### Files
@@ -33,7 +38,7 @@
 
 **Dynamic:** Represents the velocity a note is played at. May be `pp`, `p`, `mp`, `mf`, `f`, or `ff`.
 
-**Articulation:** May be `default`, `stacc` (staccato), or `leg` (legato). Uses `default` when unspecified.
+**Articulation:** May be `default`, `stacc` (staccato), `leg` (legato), or `roll` (rolled chord). Uses `default` when unspecified.
 
 ## Commands
 
@@ -88,6 +93,11 @@ The following commands can only be used in instrument parts.
 - Plays one or more notes together for `<dur>`.
 - The last numeric argument is the duration. The one or more earlier numeric arguments are notes.
 - Each `<mod>` applies only to its note and does not carry over.
+
+#### `gnote <note: Note> <mod?: Modifier>`
+
+- Plays an acciaccatura (short grace note) immediately before the next `note` or `gnote`. Does not advance beat time.
+- Must be immediately followed by `note` or `gnote`.
 
 #### `tie <dur: Frac>`
 

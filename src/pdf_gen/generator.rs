@@ -1,5 +1,5 @@
 /*!
- * Emit LilyPond / PDF from a linked MeasureProject.
+ * Emit LilyPond and PDF from a linked MeasureProject.
  */
 
 use std::fs;
@@ -10,48 +10,27 @@ use crate::types::error::ScoreError;
 use crate::types::project::MeasureProject;
 use crate::types::score_config::{load_score_config, ScoreConfig, ScoreOutput};
 
+use super::post_process::{apply_post_ferraus, apply_post_write};
 use super::to_ferraus::to_ferraus;
 
 /**
  * Convert a MeasureProject to LilyPond source for one configured score output.
+ * Called by write_lilypond.
  */
 pub fn generate_lilypond(
     project: &MeasureProject,
     config: &ScoreConfig,
     output: &ScoreOutput
 ) -> Result<String, ScoreError> {
-    let score = to_ferraus(project, config, output)?;
-    let mut source = ferraus_score::lily::write(&score);
-    if all_titles_empty(output) {
-        source = apply_zero_indent(source);
-    }
-    Ok(source)
-}
-
-/**
- * True when every part explicitly sets `title` to "".
- */
-fn all_titles_empty(output: &ScoreOutput) -> bool {
-    !output.parts.is_empty()
-        && output
-            .parts
-            .iter()
-            .all(|part| part.title.as_deref() == Some(""))
-}
-
-/**
- * Replace ferraus's empty `\layout { }` with zero indent.
- */
-fn apply_zero_indent(source: String) -> String {
-    source.replacen(
-        "\\layout { }",
-        "\\layout {\n    indent = 0\n    short-indent = 0\n  }",
-        1
-    )
+    let mut score = to_ferraus(project, config, output)?;
+    apply_post_ferraus(&mut score);
+    let source = ferraus_score::lily::write(&score);
+    Ok(apply_post_write(source, output))
 }
 
 /**
  * Write LilyPond source for one configured score output.
+ * Called by write_pdf.
  */
 pub fn write_lilypond(
     project: &MeasureProject,
@@ -147,37 +126,45 @@ fn run_lilypond(ly_path: &Path, output_stem: &Path) -> Result<(), ScoreError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{all_titles_empty, apply_zero_indent};
-    use crate::types::score_config::{ScoreOutput, ScorePartRef};
-
-    fn output(titles: &[Option<&str>]) -> ScoreOutput {
-        ScoreOutput {
-            parts: titles
-                .iter()
-                .enumerate()
-                .map(|(i, title)| ScorePartRef {
-                    id: format!("p{i}"),
-                    title: title.map(str::to_string)
-                })
-                .collect()
-        }
-    }
+    use super::generate_lilypond;
+    use crate::test_helpers::{
+        frac, measure, measure_part, measure_project, note, pitch, spanned
+    };
+    use crate::types::command::Articulation;
+    use crate::types::score_config::{ScoreConfig, ScoreOutput, ScorePartRef};
 
     #[test]
-    fn all_titles_empty_requires_explicit_empty_strings() {
-        assert!(all_titles_empty(&output(&[Some(""), Some("")])));
-        assert!(!all_titles_empty(&output(&[Some(""), None])));
-        assert!(!all_titles_empty(&output(&[None])));
-        assert!(!all_titles_empty(&output(&[Some("Piano")])));
-        assert!(!all_titles_empty(&output(&[])));
-    }
-
-    #[test]
-    fn apply_zero_indent_rewrites_layout_block() {
-        let source = "\\score {\n  <<\n  >>\n  \\layout { }\n}\n";
-        let rewritten = apply_zero_indent(source.into());
-        assert!(rewritten.contains("indent = 0"));
-        assert!(rewritten.contains("short-indent = 0"));
-        assert!(!rewritten.contains("\\layout { }"));
+    fn lilypond_emits_arpeggio_for_roll() {
+        let project = measure_project(
+            vec![measure("1", 1, vec![])],
+            vec![measure_part(
+                "piano",
+                vec![measure(
+                    "1",
+                    1,
+                    vec![spanned(
+                        2,
+                        note(
+                            vec![
+                                pitch(4, 1, None),
+                                pitch(4, 3, None),
+                                pitch(4, 5, None)
+                            ],
+                            frac(1, false),
+                            Articulation::Roll
+                        )
+                    )]
+                )]
+            )]
+        );
+        let config = ScoreConfig::default();
+        let output = ScoreOutput {
+            parts: vec![ScorePartRef {
+                id: "piano".into(),
+                title: None
+            }]
+        };
+        let ly = generate_lilypond(&project, &config, &output).unwrap();
+        assert!(ly.contains("\\arpeggio"), "{ly}");
     }
 }

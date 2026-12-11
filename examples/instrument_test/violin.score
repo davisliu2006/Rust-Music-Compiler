@@ -6,8 +6,13 @@ note 41 4; note 42 4; note 43 4; note 44 4
 measure
 note 45 4 stacc; note 45 4; rest 2
 
+// test legato
 measure
 note 41 4 leg; note 42 4 leg; note 43 4; note 44 4 leg
 
 measure
 note 45 4; rest 2.
+
+// test ornaments
+measure
+gnote 44; note 45 4; gnote 45; gnote 46; note 45 4; rest 2

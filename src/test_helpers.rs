@@ -38,6 +38,10 @@ pub fn note(
     }
 }
 
+pub fn gnote(pitch: NotePitch) -> Command {
+    Command::Gnote { pitch }
+}
+
 pub fn rest(dur: Frac) -> Command {
     Command::Rest { dur }
 }

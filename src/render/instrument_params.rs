@@ -2,6 +2,8 @@
  * Per-instrument-class render parameters.
  */
 
+use crate::types::instrument_class::{instrument_class, InstrumentClass};
+
 /**
  * Default fade length of note.
  */
@@ -11,27 +13,6 @@ pub const DEFAULT_FADE_SECS: f64 = 0.01;
  * Damper fade after pedal lift.
  */
 pub const DAMPER_FADE_SECS: f64 = 0.1;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum InstrumentClass {
-    Piano,
-    String,
-    Woodwind,
-    Brass
-}
-
-/**
- * Map an instrument name to its class.
- */
-pub fn instrument_class(instrument: &str) -> Option<InstrumentClass> {
-    Some(match instrument {
-        "piano" => InstrumentClass::Piano,
-        "violin" | "viola" | "cello" | "double-bass" => InstrumentClass::String,
-        "flute" | "clarinet" | "oboe" | "saxophone" | "bassoon" => InstrumentClass::Woodwind,
-        "trumpet" | "trombone" | "horn" | "euphonium" | "tuba" => InstrumentClass::Brass,
-        _ => return None
-    })
-}
 
 /**
  * Staccato body (full level) and fade lengths in seconds.

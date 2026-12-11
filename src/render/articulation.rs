@@ -2,50 +2,9 @@
  * Articulation transforms for the renderer.
  */
 
+use std::f32::consts::FRAC_PI_2;
+
 use crate::render::instrument_params::{staccato_params, DEFAULT_FADE_SECS};
-
-/**
- * Legato fade-out over the last fade_len samples.
- */
-pub fn apply_legato_fade_out(samples: &mut [f32], fade_len: usize) {
-    if samples.is_empty() || fade_len == 0 {
-        return;
-    }
-
-    let fade = fade_len.min(samples.len());
-    let start = samples.len() - fade;
-    let denom = (fade - 1).max(1) as f32;
-
-    for (offset, sample) in samples[start..].iter_mut().enumerate() {
-        let gain = if fade == 1 {
-            0.0
-        } else {
-            1.0 - offset as f32 / denom
-        };
-        *sample *= gain;
-    }
-}
-
-/**
- * Legato fade-in over the first fade_len samples.
- */
-pub fn apply_legato_fade_in(samples: &mut [f32], fade_len: usize) {
-    if samples.is_empty() || fade_len == 0 {
-        return;
-    }
-
-    let fade = fade_len.min(samples.len());
-    let denom = (fade - 1).max(1) as f32;
-
-    for (offset, sample) in samples[..fade].iter_mut().enumerate() {
-        let gain = if fade == 1 {
-            1.0
-        } else {
-            offset as f32 / denom
-        };
-        *sample *= gain;
-    }
-}
 
 /**
  * Decay constant so gain at the end of the fade is ~e^-5.
@@ -70,7 +29,7 @@ pub(crate) fn apply_exponential_fade(samples: &mut [f32], fade_len: usize) {
         } else {
             offset as f64 / denom
         };
-        let gain = (-FADE_K*t).exp() as f32;
+        let gain = f64::exp(-FADE_K*t) as f32;
         *sample *= gain;
     }
 }
@@ -109,6 +68,51 @@ pub fn apply_staccato(samples: &mut Vec<f32>, sample_rate: u32, instrument: &str
 
     let fade_len = samples.len().saturating_sub(body.min(samples.len()));
     apply_exponential_fade(samples, fade_len);
+}
+
+/**
+ * Legato fade-out (equal-power) over the last fade_len samples.
+ */
+pub fn apply_legato_fade_out(samples: &mut [f32], fade_len: usize) {
+    if samples.is_empty() || fade_len == 0 {
+        return;
+    }
+
+    let fade = fade_len.min(samples.len());
+    let start = samples.len() - fade;
+    let denom = (fade-1).max(1) as f32;
+
+    for (offset, sample) in samples[start..].iter_mut().enumerate() {
+        let gain = if fade == 1 {
+            0.0
+        } else {
+            let t = offset as f32 / denom;
+            f32::cos(t*FRAC_PI_2)
+        };
+        *sample *= gain;
+    }
+}
+
+/**
+ * Legato fade-in (equal-power) over the first fade_len samples.
+ */
+pub fn apply_legato_fade_in(samples: &mut [f32], fade_len: usize) {
+    if samples.is_empty() || fade_len == 0 {
+        return;
+    }
+
+    let fade = fade_len.min(samples.len());
+    let denom = (fade-1).max(1) as f32;
+
+    for (offset, sample) in samples[..fade].iter_mut().enumerate() {
+        let gain = if fade == 1 {
+            1.0
+        } else {
+            let t = offset as f32 / denom;
+            f32::sin(t*FRAC_PI_2)
+        };
+        *sample *= gain;
+    }
 }
 
 #[cfg(test)]
@@ -167,7 +171,8 @@ mod tests {
         apply_legato_fade_out(&mut samples, 11);
         assert!(approx_eq_sample(f64::from(samples[0]), 1.0));
         assert!(approx_eq_sample(f64::from(samples[10]), 0.0));
-        assert!(approx_eq_sample(f64::from(samples[5]), 0.5));
+        // equal-power midpoint is cos(π/4) ≈ 0.707
+        assert!(approx_eq_sample(f64::from(samples[5]), f64::sqrt(0.5)));
     }
 
     #[test]
@@ -176,6 +181,7 @@ mod tests {
         apply_legato_fade_in(&mut samples, 11);
         assert!(approx_eq_sample(f64::from(samples[0]), 0.0));
         assert!(approx_eq_sample(f64::from(samples[10]), 1.0));
-        assert!(approx_eq_sample(f64::from(samples[5]), 0.5));
+        // equal-power midpoint is sin(π/4) ≈ 0.707
+        assert!(approx_eq_sample(f64::from(samples[5]), f64::sqrt(0.5)));
     }
 }

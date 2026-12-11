@@ -12,7 +12,7 @@ pub enum Mode {Major, Minor}
 pub enum Modifier {Nat, Sharp, Flat}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Articulation {Default, Staccato, Legato}
+pub enum Articulation {Default, Staccato, Legato, Roll}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dynamic {Pp, P, Mp, Mf, F, Ff}
@@ -72,6 +72,9 @@ pub enum Command {
         dur: Frac,
         articulation: Articulation
     },
+    Gnote {
+        pitch: NotePitch
+    },
     Tie {
         dur: Frac
     },
@@ -102,6 +105,7 @@ impl Command {
             Command::Time { .. } => "time",
             Command::Key { .. } => "key",
             Command::Note { .. } => "note",
+            Command::Gnote { .. } => "gnote",
             Command::Tie { .. } => "tie",
             Command::Rest { .. } => "rest",
             Command::Dynamic { .. } => "dynamic",

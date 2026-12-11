@@ -21,6 +21,7 @@ use super::analyzer_conversions::{
     beats_to_secs, dynamic_to_velocity, frac_to_beats, lerp, measure_beats, pitch_to_midi,
     resolve_modifier, KeyState
 };
+use super::instrument_params::{grace_beats, roll_beats};
 
 const DEFAULT_BPM: f64 = 120.0;
 const DEFAULT_TIME_NUM: u32 = 4;
@@ -213,7 +214,7 @@ struct PedalNote {
 #[derive(Default)]
 struct PedalTracker {
     down: bool,
-    /** Notes struck while pedal is down; `sustain_len` filled on pedal up. */
+    /** Notes struck while pedal is down. */
     open: Vec<PedalNote>
 }
 
@@ -264,6 +265,11 @@ struct OpenNote {
     onset_beat: f64
 }
 
+struct PendingGrace {
+    midi: u8,
+    line: usize
+}
+
 /**
  * Analyze a single measure.
  */
@@ -279,6 +285,7 @@ fn analyze_measure(
     last_dynamic_line: &mut Option<usize>
 ) -> Result<(), ScoreError> {
     let mut open: Option<OpenNote> = None;
+    let mut pending_grace: Vec<PendingGrace> = Vec::new();
     let mut beat = 0.0;
 
     if measure.kind == MeasureKind::WholeRest {
@@ -291,6 +298,7 @@ fn analyze_measure(
                 level: next,
                 fade: is_fade
             } => {
+                require_no_pending_grace(path, &pending_grace)?;
                 flush_note(open.take(), events, *level, fade, pedal, meta.bpm)?;
                 *last_dynamic_line = Some(spanned.line);
 
@@ -313,15 +321,18 @@ fn analyze_measure(
                 }
             }
             Command::Sustain { action } => {
+                require_no_pending_grace(path, &pending_grace)?;
                 flush_note(open.take(), events, *level, fade, pedal, meta.bpm)?;
                 let at_secs = meta.start_secs + beats_to_secs(beat, meta.bpm);
                 pedal.apply(*action, events, at_secs);
             }
             Command::Rest { dur } => {
+                require_no_pending_grace(path, &pending_grace)?;
                 flush_note(open.take(), events, *level, fade, pedal, meta.bpm)?;
                 beat += frac_to_beats(*dur);
             }
             Command::Tie { dur } => {
+                require_no_pending_grace(path, &pending_grace)?;
                 let Some(note) = open.as_mut() else {
                     return Err(analyze_err(
                         Some(path),
@@ -332,12 +343,39 @@ fn analyze_measure(
                 note.duration_beats += frac_to_beats(*dur);
                 beat += frac_to_beats(*dur);
             }
+            Command::Gnote { pitch } => {
+                let midi = resolve_midi(
+                    path,
+                    spanned.line,
+                    pitch.pitch,
+                    pitch.modifier,
+                    meta.key
+                )?;
+                pending_grace.push(PendingGrace {
+                    midi,
+                    line: spanned.line
+                });
+            }
             Command::Note {
                 pitches,
                 dur,
                 articulation
             } => {
                 flush_note(open.take(), events, *level, fade, pedal, meta.bpm)?;
+
+                let principal_start = meta.start_secs + beats_to_secs(beat, meta.bpm);
+                let onset_beat = meta.start_beat + beat;
+                emit_pending_grace(
+                    instrument,
+                    &mut pending_grace,
+                    principal_start,
+                    onset_beat,
+                    meta.bpm,
+                    events,
+                    *level,
+                    fade,
+                    pedal
+                )?;
 
                 let mut voices = Vec::with_capacity(pitches.len());
                 for note_pitch in pitches {
@@ -358,10 +396,10 @@ fn analyze_measure(
                 open = Some(OpenNote {
                     instrument: instrument.to_string(),
                     voices,
-                    start: meta.start_secs + beats_to_secs(beat, meta.bpm),
+                    start: principal_start,
                     duration_beats: dur_beats,
                     articulation: *articulation,
-                    onset_beat: meta.start_beat + beat
+                    onset_beat
                 });
                 beat += dur_beats;
             }
@@ -379,6 +417,7 @@ fn analyze_measure(
         }
     }
 
+    require_no_pending_grace(path, &pending_grace)?;
     flush_note(open.take(), events, *level, fade, pedal, meta.bpm)?;
 
     if (beat - meta.beats).abs() > 1e-9 {
@@ -393,6 +432,93 @@ fn analyze_measure(
                 meta.beats
             )
         ));
+    }
+
+    Ok(())
+}
+
+fn require_no_pending_grace(
+    path: &Path,
+    pending: &[PendingGrace]
+) -> Result<(), ScoreError> {
+    if let Some(grace) = pending.first() {
+        return Err(analyze_err(
+            Some(path),
+            Some(grace.line),
+            "gnote must be immediately followed by a note or gnote"
+        ));
+    }
+    Ok(())
+}
+
+/**
+ * Emit pending grace notes ending at principal_start.
+ */
+fn emit_pending_grace(
+    instrument: &str,
+    pending: &mut Vec<PendingGrace>,
+    principal_start: f64,
+    onset_beat: f64,
+    bpm: f64,
+    events: &mut Vec<NoteEvent>,
+    level: Dynamic,
+    fade: &mut Option<OpenFade>,
+    pedal: &mut PedalTracker
+) -> Result<(), ScoreError> {
+    if pending.is_empty() {
+        return Ok(());
+    }
+
+    let grace_secs = beats_to_secs(grace_beats(instrument), bpm);
+    let count = pending.len();
+
+    for (i, grace) in pending.drain(..).enumerate() {
+        let _ = grace.line;
+        let ideal_start = principal_start - grace_secs * (count - i) as f64;
+        let start = ideal_start.max(0.0);
+        let end = if i + 1 == count {
+            principal_start
+        } else {
+            (principal_start - grace_secs * (count - i - 1) as f64).max(start)
+        };
+        let duration = (end - start).max(0.0);
+        if duration <= 0.0 {
+            continue;
+        }
+
+        let (velocity_start, velocity_end) = match fade.as_ref() {
+            Some(open_fade) => {
+                let v = dynamic_to_velocity(open_fade.from);
+                (v, v)
+            }
+            None => {
+                let v = dynamic_to_velocity(level);
+                (v, v)
+            }
+        };
+
+        let index = events.len();
+        events.push(NoteEvent {
+            instrument: instrument.to_string(),
+            midi: grace.midi,
+            start,
+            duration,
+            velocity_start,
+            velocity_end,
+            articulation: Articulation::Default,
+            sustain_len: 0.0,
+            legato_out: false,
+            legato_in: false
+        });
+        pedal.register(index, start + duration);
+
+        if let Some(open_fade) = fade.as_mut() {
+            open_fade.notes.push(FadeNoteRef {
+                index,
+                onset_beat,
+                end_beat: onset_beat
+            });
+        }
     }
 
     Ok(())
@@ -438,6 +564,17 @@ fn flush_note(
     let duration = beats_to_secs(note.duration_beats, bpm);
     let end_beat = note.onset_beat + note.duration_beats;
     let note_end_secs = note.start + duration;
+    let roll = note.articulation == Articulation::Roll;
+    let stagger_beats = if roll {
+        roll_beats(&note.instrument)
+    } else {
+        0.0
+    };
+    let stagger_secs = if roll {
+        beats_to_secs(stagger_beats, bpm)
+    } else {
+        0.0
+    };
     let (velocity_start, velocity_end) = match fade.as_ref() {
         // don't apply fade yet
         Some(open_fade) => {
@@ -450,13 +587,25 @@ fn flush_note(
         }
     };
 
-    for voice in note.voices {
+    for (i, voice) in note.voices.into_iter().enumerate() {
+        let start = note.start + stagger_secs * i as f64;
+        let voice_duration = duration - stagger_secs * i as f64;
+        if voice_duration <= 0.0 {
+            let _ = voice.line;
+            continue;
+        }
+
+        let onset_beat = note.onset_beat + if roll {
+            stagger_beats * i as f64
+        } else {
+            0.0
+        };
         let index = events.len();
         events.push(NoteEvent {
             instrument: note.instrument.clone(),
             midi: voice.midi,
-            start: note.start,
-            duration,
+            start,
+            duration: voice_duration,
             velocity_start,
             velocity_end,
             articulation: note.articulation,
@@ -469,7 +618,7 @@ fn flush_note(
         if let Some(open_fade) = fade.as_mut() {
             open_fade.notes.push(FadeNoteRef {
                 index,
-                onset_beat: note.onset_beat,
+                onset_beat,
                 end_beat
             });
         }
@@ -565,8 +714,8 @@ fn analyze_err(
 mod tests {
     use super::*;
     use crate::test_helpers::{
-        approx_eq_time, default_note, default_rest, frac, measure, measure_part as part,
-        measure_project as project, note, pitch, rest, spanned
+        approx_eq_time, default_note, default_rest, frac, gnote, measure,
+        measure_part as part, measure_project as project, note, pitch, rest, spanned
     };
     use crate::types::command::{KeyLetter, Mode};
 
@@ -702,7 +851,7 @@ mod tests {
     #[test]
     fn sustain_len_rings_until_pedal_up() {
         // Quarter note (1s) under pedal, then quarter rest, then pedal end at beat 2.
-        // Note ends at t=1; pedal up at t=2 → sustain_len = 1s.
+        // Note ends at t=1. Pedal up at t=2 so sustain_len = 1s.
         let linked = project(
             vec![measure(
                 "1",
@@ -807,4 +956,107 @@ mod tests {
         assert!(!events.events[2].legato_out);
     }
 
+    #[test]
+    fn emits_gnote_before_principal() {
+        // At 60 bpm, quarter = 1s. Each grace = 32nd = 0.125s before the principal.
+        let linked = project(
+            vec![measure(
+                "1",
+                1,
+                vec![
+                    spanned(2, Command::Tempo { bpm: 60.0 }),
+                    spanned(3, Command::Time { num: 4, denom: 4 }),
+                    spanned(
+                        4,
+                        Command::Key {
+                            tonic: KeyLetter::C,
+                            modifier: None,
+                            mode: Mode::Major
+                        }
+                    )
+                ]
+            )],
+            vec![part(
+                "piano",
+                vec![measure(
+                    "1",
+                    2,
+                    vec![
+                        default_rest(3),
+                        spanned(4, gnote(pitch(4, 2, None))),
+                        spanned(5, gnote(pitch(4, 3, None))),
+                        spanned(
+                            6,
+                            note(
+                                vec![pitch(4, 1, None)],
+                                frac(4, false),
+                                Articulation::Default
+                            )
+                        ),
+                        spanned(7, rest(frac(2, false)))
+                    ]
+                )]
+            )]
+        );
+        let events = analyze(linked).unwrap();
+        assert_eq!(events.events.len(), 3);
+
+        let first = &events.events[0];
+        let second = &events.events[1];
+        let principal = &events.events[2];
+        assert_eq!(first.midi, 62); // D4
+        assert_eq!(second.midi, 64); // E4
+        assert_eq!(principal.midi, 60); // C4
+        assert!(approx_eq_time(first.start, 0.75));
+        assert!(approx_eq_time(first.duration, 0.125));
+        assert!(approx_eq_time(second.start, 0.875));
+        assert!(approx_eq_time(second.duration, 0.125));
+        assert!(approx_eq_time(principal.start, 1.0));
+        assert!(approx_eq_time(principal.duration, 1.0));
+    }
+
+    #[test]
+    fn rejects_gnote_not_followed_by_note() {
+        let linked = project(
+            vec![measure(
+                "1",
+                1,
+                vec![
+                    spanned(2, Command::Tempo { bpm: 60.0 }),
+                    spanned(3, Command::Time { num: 4, denom: 4 }),
+                    spanned(
+                        4,
+                        Command::Key {
+                            tonic: KeyLetter::C,
+                            modifier: None,
+                            mode: Mode::Major
+                        }
+                    )
+                ]
+            )],
+            vec![part(
+                "piano",
+                vec![measure(
+                    "1",
+                    2,
+                    vec![
+                        spanned(3, gnote(pitch(4, 2, None))),
+                        spanned(
+                            4,
+                            Command::Dynamic {
+                                level: Dynamic::F,
+                                fade: false
+                            }
+                        ),
+                        default_note(5),
+                        spanned(6, rest(frac(2, true)))
+                    ]
+                )]
+            )]
+        );
+        let err = analyze(linked).unwrap_err();
+        assert!(err.message.contains(
+            "gnote must be immediately followed by a note or gnote"
+        ));
+    }
 }

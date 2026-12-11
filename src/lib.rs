@@ -12,7 +12,7 @@ pub use render::{
     render_pcm, render_wav, InstrumentSamples, SampleBank, SampleMatch, DEFAULT_SAMPLE_RATE
 };
 pub use types::{
-    load_score_config, Command, CommandPart, CommandProject, EventProject, Measure, MeasureKind,
-    MeasurePart, MeasureProject, NoteEvent, ScoreConfig, ScoreError, ScoreOutput, ScorePartRef,
-    SpannedCommand
+    instrument_class, load_score_config, Command, CommandPart, CommandProject, EventProject,
+    InstrumentClass, Measure, MeasureKind, MeasurePart, MeasureProject, NoteEvent, ScoreConfig,
+    ScoreError, ScoreOutput, ScorePartRef, SpannedCommand
 };
