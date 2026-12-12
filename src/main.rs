@@ -18,8 +18,8 @@ struct Args {
     bank: Option<PathBuf>,
 
     /** Write PDF (via LilyPond) instead of WAV. */
-    #[arg(long = "pdf-only")]
-    pdf_only: bool
+    #[arg(long = "pdf")]
+    pdf: bool
 }
 
 fn default_bank() -> PathBuf {
@@ -48,7 +48,7 @@ fn main() -> ExitCode {
         }
     };
 
-    if args.pdf_only {
+    if args.pdf {
         println!("Writing PDF...");
         return match write_pdf(&linked) {
             Ok(paths) => {

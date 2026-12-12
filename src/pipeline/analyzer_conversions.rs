@@ -109,7 +109,7 @@ pub(crate) fn pitch_to_midi(pitch: Pitch, applied: Option<Modifier>, key: KeySta
     }
 
     // normalize pc into 0..12 and carry octave
-    let mut octave = i16::from(pitch.octave);
+    let mut octave = shift_octave(pitch, key);
     while pc < 0 {
         pc += 12;
         octave -= 1;
@@ -124,6 +124,33 @@ pub(crate) fn pitch_to_midi(pitch: Pitch, applied: Option<Modifier>, key: KeySta
         Some(midi as u8)
     } else {
         None
+    }
+}
+
+/**
+ * Shift octave for the key.
+ */
+pub(crate) fn shift_octave(pitch: Pitch, key: KeyState) -> i16 {
+    let letter = scale_letters(key)[usize::from(pitch.degree)-1];
+    let mut octave = i16::from(pitch.octave);
+    if letter_index(letter) < letter_index(key.tonic) {
+        octave += 1;
+    }
+    octave
+}
+
+/**
+ * Relative index of letter key.
+ */
+fn letter_index(letter: KeyLetter) -> u8 {
+    match letter {
+        KeyLetter::C => 0,
+        KeyLetter::D => 1,
+        KeyLetter::E => 2,
+        KeyLetter::F => 3,
+        KeyLetter::G => 4,
+        KeyLetter::A => 5,
+        KeyLetter::B => 6
     }
 }
 
@@ -240,5 +267,35 @@ mod tests {
         assert!(approx_eq_time(frac_to_beats(frac(4, false)), 1.0));
         assert!(approx_eq_time(frac_to_beats(frac(8, false)), 0.5));
         assert!(approx_eq_time(frac_to_beats(frac(4, true)), 1.5));
+    }
+
+    #[test]
+    fn scale_octave_follows_tonic() {
+        let d_major = KeyState {
+            tonic: KeyLetter::D,
+            tonic_modifier: None,
+            mode: Mode::Major
+        };
+        let a2 = pitch_to_midi(Pitch { octave: 2, degree: 5 }, None, d_major).unwrap();
+        let c_sharp3 = pitch_to_midi(Pitch { octave: 2, degree: 7 }, None, d_major).unwrap();
+        let d3 = pitch_to_midi(Pitch { octave: 3, degree: 1 }, None, d_major).unwrap();
+        assert_eq!(a2, 45);
+        assert_eq!(c_sharp3, 49);
+        assert_eq!(d3, 50);
+        assert!(a2 < c_sharp3 && c_sharp3 < d3);
+
+        let a_minor = KeyState {
+            tonic: KeyLetter::A,
+            tonic_modifier: None,
+            mode: Mode::Minor
+        };
+        assert_eq!(
+            pitch_to_midi(Pitch { octave: 4, degree: 1 }, None, a_minor),
+            Some(69)
+        );
+        assert_eq!(
+            pitch_to_midi(Pitch { octave: 4, degree: 3 }, None, a_minor),
+            Some(72)
+        );
     }
 }

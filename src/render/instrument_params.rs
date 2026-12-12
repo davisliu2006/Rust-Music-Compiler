@@ -83,6 +83,9 @@ pub fn legato_params(instrument: &str) -> Option<LegatoParams> {
         Some(InstrumentClass::String) => Some(LegatoParams {
             overlap_secs: 0.1
         }),
+        Some(InstrumentClass::Woodwind) | Some(InstrumentClass::Brass) => Some(LegatoParams {
+            overlap_secs: 0.1
+        }),
         _ => None
     }
 }

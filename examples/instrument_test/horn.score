@@ -1,7 +1,14 @@
 instrument horn
 
 measure brass-1
-note 41 4; note 42 4; note 43 4; note 44 4
+notelist 4 41 42 43 44
 
 measure
-note 45 4 stacc; note 45 4; rest 2
+note 4 45 stacc; note 4 45; rest 2
+
+// test legato
+measure
+notelist 4 41 42 43 44 leg
+
+measure
+note 2 45; rest 2

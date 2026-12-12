@@ -5,7 +5,7 @@
 use ferraus_score::model::Event;
 
 use crate::pipeline::analyzer_conversions::{
-    letter_pc, pitch_to_midi, resolve_modifier, scale_letters, KeyState
+    letter_pc, pitch_to_midi, resolve_modifier, scale_letters, shift_octave, KeyState
 };
 use crate::types::command::{Dynamic, Frac, KeyLetter, Mode, Modifier, Pitch};
 use crate::types::error::ScoreError;
@@ -49,7 +49,7 @@ pub(crate) fn spell_pitch(
     Some(WrittenPitch {
         step: letter_char(letter),
         alter,
-        octave: pitch.octave as i8,
+        octave: shift_octave(pitch, key) as i8,
         midi
     })
 }

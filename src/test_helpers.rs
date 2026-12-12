@@ -38,8 +38,8 @@ pub fn note(
     }
 }
 
-pub fn gnote(pitch: NotePitch) -> Command {
-    Command::Gnote { pitch }
+pub fn gnote(pitches: Vec<NotePitch>) -> Command {
+    Command::Gnote { pitches }
 }
 
 pub fn rest(dur: Frac) -> Command {

@@ -1,0 +1,46 @@
+instrument cello
+
+measure start-1
+dynamic p
+notelist 8 31 +2 +2 +3 leg
+notelist 8 25 +2 +2 +3 leg
+
+measure
+notelist 8 26 +2 +2 +3 leg
+notelist 8 23 +2 +2 +3 leg
+
+measure
+notelist 8 24 +2 +2 +3 leg
+notelist 8 21 +2 +2 +3 leg
+
+measure
+notelist 8 24 +2 +2 +3 leg
+notelist 8 25 +2 +2 +3 leg
+
+measure start-5
+notelist 8 31 +2 +2 +3 leg
+notelist 8 25 +2 +2 +3 leg
+
+measure
+notelist 8 26 +2 +2 +3 leg
+notelist 8 23 +2 +2 +3 leg
+
+measure
+notelist 8 24 +2 +2 +3 leg
+notelist 8 21 +2 +2 +3 leg
+
+measure
+notelist 8 24 +2 +2 +3 leg
+notelist 8 25 +2 +2 +3 leg
+
+measure start-9
+notelist 2 31 25 leg
+
+measure
+notelist 2 26 23 leg
+
+measure
+notelist 2 24 21 leg
+
+measure
+notelist 2 24 25 leg

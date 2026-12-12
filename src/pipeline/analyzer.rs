@@ -343,18 +343,20 @@ fn analyze_measure(
                 note.duration_beats += frac_to_beats(*dur);
                 beat += frac_to_beats(*dur);
             }
-            Command::Gnote { pitch } => {
-                let midi = resolve_midi(
-                    path,
-                    spanned.line,
-                    pitch.pitch,
-                    pitch.modifier,
-                    meta.key
-                )?;
-                pending_grace.push(PendingGrace {
-                    midi,
-                    line: spanned.line
-                });
+            Command::Gnote { pitches } => {
+                for pitch in pitches {
+                    let midi = resolve_midi(
+                        path,
+                        spanned.line,
+                        pitch.pitch,
+                        pitch.modifier,
+                        meta.key
+                    )?;
+                    pending_grace.push(PendingGrace {
+                        midi,
+                        line: spanned.line
+                    });
+                }
             }
             Command::Note {
                 pitches,
@@ -983,8 +985,8 @@ mod tests {
                     2,
                     vec![
                         default_rest(3),
-                        spanned(4, gnote(pitch(4, 2, None))),
-                        spanned(5, gnote(pitch(4, 3, None))),
+                        spanned(4, gnote(vec![pitch(4, 2, None)])),
+                        spanned(5, gnote(vec![pitch(4, 3, None)])),
                         spanned(
                             6,
                             note(
@@ -1040,7 +1042,7 @@ mod tests {
                     "1",
                     2,
                     vec![
-                        spanned(3, gnote(pitch(4, 2, None))),
+                        spanned(3, gnote(vec![pitch(4, 2, None)])),
                         spanned(
                             4,
                             Command::Dynamic {

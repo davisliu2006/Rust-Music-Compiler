@@ -1,18 +1,18 @@
 instrument violin
 
 measure violin-1
-note 41 4; note 42 4; note 43 4; note 44 4
+notelist 4 41 42 43 44
 
 measure
-note 45 4 stacc; note 45 4; rest 2
+note 4 45 stacc; note 4 45; rest 2
 
 // test legato
 measure
-note 41 4 leg; note 42 4 leg; note 43 4; note 44 4 leg
+notelist 4 41 42 43 44 leg
 
 measure
-note 45 4; rest 2.
+note 2 45; rest 2
 
 // test ornaments
 measure
-gnote 44; note 45 4; gnote 45; gnote 46; note 45 4; rest 2
+gnote 44; note 4 45; gnote 45 46; note 4 45; rest 2

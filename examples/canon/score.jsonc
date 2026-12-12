@@ -1,0 +1,14 @@
+{
+  "title": "Canon in D (Condensed)",
+  "author": "Generated",
+  "scores": {
+    "master": {
+      "parts": [
+        { "id": "violin-1" },
+        { "id": "violin-2" },
+        { "id": "violin-3" },
+        { "id": "cello" }
+      ]
+    }
+  }
+}

@@ -241,10 +241,12 @@ fn choose_clef(
                         count += 1;
                     }
                 }
-                Command::Gnote { pitch } => {
-                    let written = spell_note(path, spanned.line, pitch, meta.key)?;
-                    sum += u32::from(written.midi);
-                    count += 1;
+                Command::Gnote { pitches } => {
+                    for pitch in pitches {
+                        let written = spell_note(path, spanned.line, pitch, meta.key)?;
+                        sum += u32::from(written.midi);
+                        count += 1;
+                    }
                 }
                 _ => {}
             }

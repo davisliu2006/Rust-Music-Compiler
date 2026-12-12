@@ -22,6 +22,7 @@ pub fn parse_str(source: &str) -> Result<Vec<SpannedCommand>, ScoreError> {
     }
 
     let mut commands = Vec::new();
+    let mut last_pitch: Option<Pitch> = None;
 
     for (idx, raw_line) in source.lines().enumerate() {
         let line = idx + 1;
@@ -34,15 +35,28 @@ pub fn parse_str(source: &str) -> Result<Vec<SpannedCommand>, ScoreError> {
             }
 
             let tokens: Vec<&str> = segment.split_whitespace().collect();
-            let command = parse_command(line, &tokens)?;
-            commands.push(SpannedCommand { line, command });
+            match tokens.first() {
+                Some(&"notelist") => {
+                    for command in parse_notelist(line, &tokens[1..], &mut last_pitch)? {
+                        commands.push(SpannedCommand { line, command });
+                    }
+                }
+                _ => {
+                    let command = parse_command(line, &tokens, &mut last_pitch)?;
+                    commands.push(SpannedCommand { line, command });
+                }
+            }
         }
     }
 
     Ok(commands)
 }
 
-fn parse_command(line: usize, tokens: &[&str]) -> Result<Command, ScoreError> {
+fn parse_command(
+    line: usize,
+    tokens: &[&str],
+    last_pitch: &mut Option<Pitch>
+) -> Result<Command, ScoreError> {
     let (keyword, args) = tokens
         .split_first()
         .ok_or_else(|| err(line, "expected a command"))?;
@@ -53,8 +67,8 @@ fn parse_command(line: usize, tokens: &[&str]) -> Result<Command, ScoreError> {
         "tempo" => parse_tempo(line, args),
         "time" => parse_time(line, args),
         "key" => parse_key(line, args),
-        "note" => parse_note(line, args),
-        "gnote" => parse_gnote(line, args),
+        "note" => parse_note(line, args, last_pitch),
+        "gnote" => parse_gnote(line, args, last_pitch),
         "tie" => parse_tie(line, args),
         "rest" => parse_rest(line, args),
         "dynamic" => parse_dynamic(line, args),
@@ -139,14 +153,18 @@ fn parse_key(line: usize, args: &[&str]) -> Result<Command, ScoreError> {
     }
 }
 
-fn parse_note(line: usize, args: &[&str]) -> Result<Command, ScoreError> {
-    let usage = "usage: note (<pitch> [modifier])+ <duration> [articulation]";
+fn parse_note(
+    line: usize,
+    args: &[&str],
+    last_pitch: &mut Option<Pitch>
+) -> Result<Command, ScoreError> {
+    let usage = "usage: note <duration> (<pitch> [modifier])+ [articulation]";
     if args.is_empty() {
         return Err(err(line, usage));
     }
 
     let mut end = args.len();
-    let articulation = if end > 0 && is_articulation(args[end - 1]) {
+    let articulation = if is_articulation(args[end-1]) {
         end -= 1;
         parse_articulation(line, args[end])?
     } else {
@@ -156,19 +174,73 @@ fn parse_note(line: usize, args: &[&str]) -> Result<Command, ScoreError> {
     if end == 0 {
         return Err(err(line, "note is missing a duration"));
     }
-    end -= 1;
-    let dur = parse_frac(line, args[end])?;
+    let dur = parse_frac(line, args[0])?;
+
+    if end == 1 {
+        return Err(err(line, "note is missing a pitch"));
+    }
+
+    let pitches = parse_pitch_list(line, &args[1..end], last_pitch)?;
+    Ok(Command::Note {
+        pitches,
+        dur,
+        articulation
+    })
+}
+
+/**
+ * Expand notelist into successive note commands.
+ */
+fn parse_notelist(
+    line: usize,
+    args: &[&str],
+    last_pitch: &mut Option<Pitch>
+) -> Result<Vec<Command>, ScoreError> {
+    let usage = "usage: notelist <duration> (<pitch> [modifier])+ [articulation]";
+    if args.is_empty() {
+        return Err(err(line, usage));
+    }
+
+    let mut end = args.len();
+    let articulation = if is_articulation(args[end-1]) {
+        end -= 1;
+        parse_articulation(line, args[end])?
+    } else {
+        Articulation::Default
+    };
 
     if end == 0 {
-        return Err(err(line, "note is missing a pitch"));
+        return Err(err(line, "notelist is missing a duration"));
+    }
+
+    let dur = parse_frac(line, args[0])?;
+    let pitches = parse_pitch_list(line, &args[1..end], last_pitch)?;
+
+    Ok(pitches
+        .into_iter()
+        .map(|pitch| Command::Note {
+            pitches: vec![pitch],
+            dur,
+            articulation
+        })
+        .collect())
+}
+
+fn parse_pitch_list(
+    line: usize,
+    args: &[&str],
+    last_pitch: &mut Option<Pitch>
+) -> Result<Vec<NotePitch>, ScoreError> {
+    if args.is_empty() {
+        return Err(err(line, "expected at least one pitch"));
     }
 
     let mut pitches = Vec::new();
     let mut i = 0;
-    while i < end {
-        let pitch = parse_pitch(line, args[i])?;
+    while i < args.len() {
+        let pitch = parse_pitch_token(line, args[i], last_pitch)?;
         i += 1;
-        let modifier = if i < end && is_modifier(args[i]) {
+        let modifier = if i < args.len() && is_modifier(args[i]) {
             let m = parse_modifier(line, args[i])?;
             i += 1;
             Some(m)
@@ -178,34 +250,22 @@ fn parse_note(line: usize, args: &[&str]) -> Result<Command, ScoreError> {
         pitches.push(NotePitch { pitch, modifier });
     }
 
-    if pitches.is_empty() {
-        return Err(err(line, "note is missing a pitch"));
-    }
-
-    Ok(Command::Note {
-        pitches,
-        dur,
-        articulation
-    })
+    Ok(pitches)
 }
 
-fn parse_gnote(line: usize, args: &[&str]) -> Result<Command, ScoreError> {
-    let usage = "usage: gnote <pitch> [modifier]";
-    match args {
-        [raw] => Ok(Command::Gnote {
-            pitch: NotePitch {
-                pitch: parse_pitch(line, raw)?,
-                modifier: None
-            }
-        }),
-        [raw, modifier] if is_modifier(modifier) => Ok(Command::Gnote {
-            pitch: NotePitch {
-                pitch: parse_pitch(line, raw)?,
-                modifier: Some(parse_modifier(line, modifier)?)
-            }
-        }),
-        _ => Err(err(line, usage))
+fn parse_gnote(
+    line: usize,
+    args: &[&str],
+    last_pitch: &mut Option<Pitch>
+) -> Result<Command, ScoreError> {
+    let usage = "usage: gnote (<pitch> [modifier])+";
+    if args.is_empty() {
+        return Err(err(line, usage));
     }
+
+    Ok(Command::Gnote {
+        pitches: parse_pitch_list(line, args, last_pitch)?
+    })
 }
 
 fn parse_tie(line: usize, args: &[&str]) -> Result<Command, ScoreError> {
@@ -268,11 +328,41 @@ fn parse_repeat(line: usize, args: &[&str]) -> Result<Command, ScoreError> {
     }
 }
 
-fn parse_pitch(line: usize, token: &str) -> Result<Pitch, ScoreError> {
+/**
+ * Parse an absolute or relative pitch token.
+ * Relative pitches resolve against last_pitch.
+ */
+fn parse_pitch_token(
+    line: usize,
+    token: &str,
+    last_pitch: &mut Option<Pitch>
+) -> Result<Pitch, ScoreError> {
+    let pitch = if token.starts_with('+') || token.starts_with('-') {
+        let Some(base) = *last_pitch else {
+            return Err(err(
+                line,
+                format!("relative pitch `{token}` has no preceding pitch")
+            ));
+        };
+        let steps: i32 = token.parse().map_err(|_| {
+            err(
+                line,
+                format!("invalid relative pitch `{token}` (expected +N or -N)")
+            )
+        })?;
+        offset_pitch(line, base, steps)?
+    } else {
+        parse_absolute_pitch(line, token)?
+    };
+    *last_pitch = Some(pitch);
+    Ok(pitch)
+}
+
+fn parse_absolute_pitch(line: usize, token: &str) -> Result<Pitch, ScoreError> {
     if token.len() != 2 || !token.chars().all(|c| c.is_ascii_digit()) {
         return Err(err(
             line,
-            format!("invalid pitch `{token}` (expected two digits, e.g. 41)")
+            format!("invalid pitch `{token}` (expected two digits, e.g. 41, or relative +N/-N)")
         ));
     }
     let bytes = token.as_bytes();
@@ -285,6 +375,27 @@ fn parse_pitch(line: usize, token: &str) -> Result<Pitch, ScoreError> {
         return Err(err(line, format!("scale degree must be 1–7, got {degree}")));
     }
     Ok(Pitch { octave, degree })
+}
+
+/**
+ * Shift a pitch by steps, wrapping degree and carrying octave.
+ */
+fn offset_pitch(line: usize, base: Pitch, steps: i32) -> Result<Pitch, ScoreError> {
+    // convert pitch to single integer
+    let linear = i32::from(base.octave-1)*7 + i32::from(base.degree-1) + steps;
+    if linear < 0 || linear > 7*7+6 {
+        return Err(err(
+            line,
+            format!(
+                "relative offset from {}{} by {steps:+} is out of range",
+                base.octave, base.degree
+            )
+        ));
+    }
+    Ok(Pitch {
+        octave: (linear/7+1) as u8,
+        degree: (linear%7+1) as u8
+    })
 }
 
 fn parse_frac(line: usize, token: &str) -> Result<Frac, ScoreError> {
@@ -431,15 +542,15 @@ instrument piano
 measure a-1
     dynamic p fade
     sustain begin
-    note 41 43 4
-    note 42 8 stacc
-    note 43 8
-    note 43 nat 4
+    note 4 41 43
+    note 8 42 stacc
+    note 8 43
+    note 4 43 nat
 measure
     dynamic f
     sustain reset
-    note 31 sharp 4.
-    note 31 8
+    note 4. 31 sharp
+    note 8 31
     rest 4
     sustain end
 ";
@@ -547,19 +658,154 @@ measure
 
     #[test]
     fn parses_gnote() {
-        let commands = parse_str("gnote 42\ngnote 43 sharp\n").unwrap();
+        let commands = parse_str("gnote 43 42\ngnote 43 sharp\n").unwrap();
         assert_eq!(
             commands,
             vec![
-                spanned(1, gnote(pitch(4, 2, None))),
-                spanned(2, gnote(pitch(4, 3, Some(Modifier::Sharp))))
+                spanned(
+                    1,
+                    gnote(vec![
+                        pitch(4, 3, None),
+                        pitch(4, 2, None)
+                    ])
+                ),
+                spanned(2, gnote(vec![pitch(4, 3, Some(Modifier::Sharp))]))
             ]
         );
     }
 
     #[test]
+    fn parses_notelist() {
+        let commands = parse_str("notelist 8 41 42 sharp 43 stacc\n").unwrap();
+        assert_eq!(
+            commands,
+            vec![
+                spanned(
+                    1,
+                    note(
+                        vec![pitch(4, 1, None)],
+                        frac(8, false),
+                        Articulation::Staccato
+                    )
+                ),
+                spanned(
+                    1,
+                    note(
+                        vec![pitch(4, 2, Some(Modifier::Sharp))],
+                        frac(8, false),
+                        Articulation::Staccato
+                    )
+                ),
+                spanned(
+                    1,
+                    note(
+                        vec![pitch(4, 3, None)],
+                        frac(8, false),
+                        Articulation::Staccato
+                    )
+                )
+            ]
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_notelist() {
+        let err = parse_str("notelist 8\n").unwrap_err();
+        assert!(err.message.contains("expected at least one pitch"));
+
+        let err = parse_str("notelist stacc\n").unwrap_err();
+        assert!(err.message.contains("notelist is missing a duration"));
+    }
+
+    #[test]
+    fn parses_relative_pitches() {
+        let commands = parse_str(
+            "\
+notelist 8 41 +3 +3
+rest 4
+note 4 +1
+note 4 45 +3 -3
+note 4 41 +2 +2
+"
+        )
+        .unwrap();
+        assert_eq!(
+            commands,
+            vec![
+                spanned(
+                    1,
+                    note(
+                        vec![pitch(4, 1, None)],
+                        frac(8, false),
+                        Articulation::Default
+                    )
+                ),
+                spanned(
+                    1,
+                    note(
+                        vec![pitch(4, 4, None)],
+                        frac(8, false),
+                        Articulation::Default
+                    )
+                ),
+                spanned(
+                    1,
+                    note(
+                        vec![pitch(4, 7, None)],
+                        frac(8, false),
+                        Articulation::Default
+                    )
+                ),
+                spanned(2, rest(frac(4, false))),
+                spanned(
+                    3,
+                    note(
+                        vec![pitch(5, 1, None)],
+                        frac(4, false),
+                        Articulation::Default
+                    )
+                ),
+                spanned(
+                    4,
+                    note(
+                        vec![
+                            pitch(4, 5, None),
+                            pitch(5, 1, None),
+                            pitch(4, 5, None)
+                        ],
+                        frac(4, false),
+                        Articulation::Default
+                    )
+                ),
+                spanned(
+                    5,
+                    note(
+                        vec![
+                            pitch(4, 1, None),
+                            pitch(4, 3, None),
+                            pitch(4, 5, None)
+                        ],
+                        frac(4, false),
+                        Articulation::Default
+                    )
+                )
+            ]
+        );
+
+    }
+
+    #[test]
+    fn rejects_invalid_relative_pitches() {
+        let err = parse_str("note 4 +3\n").unwrap_err();
+        assert!(err.message.contains("no preceding pitch"));
+
+        let err = parse_str("note 4 87; note 4 +1\n").unwrap_err();
+        assert!(err.message.contains("out of range"));
+    }
+
+    #[test]
     fn rejects_invalid_gnote() {
-        let err = parse_str("gnote 42 4\n").unwrap_err();
+        let err = parse_str("gnote\n").unwrap_err();
         assert!(err.message.contains("usage: gnote"));
     }
 
@@ -615,7 +861,7 @@ measure 1
     fn parses_semicolon_separated_commands() {
         let source = "\
 instrument piano
-measure 1; dynamic p; note 41 4; note 42 8
+measure 1; dynamic p; note 4 41; note 8 42
 rest 4;
 ";
         let commands = parse_str(source).unwrap();

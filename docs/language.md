@@ -30,7 +30,7 @@
 
 **Mode:** May be `major` or `minor`
 
-**Note:** Represents a note relative to the key. Expressed as `<octave><degree>` where `octave` is an integer from $1$ to $8$ and `degree` is an integer from $1$ to $7$. `41` is C4 in C major and A4 in A minor. Notes automatically have `Modifier`'s applied to them based on the key.
+**Note:** Represents a note relative to the key. Expressed as `<octave><degree>` where `octave` is an integer from $1$ to $8$ and `degree` is an integer from $1$ to $7$. `41` is C4 in C major and A4 in A minor. Notes automatically have `Modifier`'s applied to them based on the key. Also supports the relative form `+<x>` or `-<x>` where `x` is a degree shift from the last `Note`.
 
 **Modifier:** Accidental for a `Note` or a `Key`. May be `nat` (natural), `sharp`, or `flat`.
 
@@ -88,15 +88,19 @@ The following commands can only be used in instrument parts.
 
 - Sets the instrument of the file. Must exist as the first command and can only appear once per file.
 
-#### `note (<note: Note> <mod?: Modifier>)+ <dur: Frac> <a?: Articulation>`
+#### `note <dur: Frac> (<note: Note> <mod?: Modifier>)+ <a?: Articulation>`
 
 - Plays one or more notes together for `<dur>`.
-- The last numeric argument is the duration. The one or more earlier numeric arguments are notes.
+- The first numeric argument is the duration. The one or more later numeric arguments are notes.
 - Each `<mod>` applies only to its note and does not carry over.
 
-#### `gnote <note: Note> <mod?: Modifier>`
+#### `notelist <dur: Frac> (<note: Note> <mod?: Modifier>)+ <a?: Articulation>`
 
-- Plays an acciaccatura (short grace note) immediately before the next `note` or `gnote`. Does not advance beat time.
+- Syntactic shortcut for multiple `note`'s of the same `<dur>` in succession. Expands directly to successive `note`'s on parsing.
+
+#### `gnote (<note: Note> <mod?: Modifier>)+`
+
+- Plays one or more successive acciaccaturas (short grace notes) immediately before the next `note` or `gnote`. Does not advance beat time.
 - Must be immediately followed by `note` or `gnote`.
 
 #### `tie <dur: Frac>`
@@ -147,14 +151,14 @@ instrument piano
 
 measure start
 dynamic p fade  // cresc into dynamic f
-note 41 43 45 4
-note 42 8
-note 43 8
-note 37 nat 42 45 4.
-note 37 nat 8 stacc
+note 4 41 43 45
+note 8 42
+note 8 43
+note 4. 37 nat 42 45
+note 8 37 nat stacc
 
 measure a-1
 dynamic f  // end cresc
-note 41 43 45 2.
+note 2. 41 43 45
 rest 4
 ```

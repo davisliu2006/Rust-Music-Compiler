@@ -73,7 +73,8 @@ pub enum Command {
         articulation: Articulation
     },
     Gnote {
-        pitch: NotePitch
+        /** One or more successive pitches. */
+        pitches: Vec<NotePitch>
     },
     Tie {
         dur: Frac

@@ -1,23 +1,23 @@
 instrument piano
 
 measure piano-1
-note 41 4; note 42 4; note 43 4; note 44 4
+notelist 4 41 42 43 44
 
 measure
-note 45 4 stacc; note 45 4; rest 2
+note 4 45 stacc; note 4 45; rest 2
 
 // test sustain
 measure
 sustain begin
-note 41 8; note 43 8; note 45 8; note 51 8
+notelist 8 41 43 45 51
 sustain reset
-note 37 nat 8; note 42 8; note 45 8; note 47 nat 8
+notelist 8 37 nat 42 45 47 nat
 
 measure
 sustain reset
-note 41 43 45 51 2 roll; rest 2
+note 2 41 43 45 51 roll; rest 2
 sustain end
 
 // test ornaments
 measure
-gnote 44; note 45 4; gnote 45; gnote 46; note 45 4; rest 2
+gnote 44; note 4 45; gnote 45 46; note 4 45; rest 2

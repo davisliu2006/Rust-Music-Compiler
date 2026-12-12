@@ -1,39 +1,35 @@
 instrument piano
 
 measure chord
-note 31 33 35 2
+note 2 31 33 35
 rest 2
 
 measure s-start
 dynamic p fade
-note 31 8; note 32 8; note 33 8; note 34 8
-note 35 8; note 36 8; note 37 8
+notelist 8 31 32 33 34 35 36 37
 
 measure
-note 41 8; note 42 8; note 43 8; note 44 8
-note 45 8; note 46 8; note 47 8
+notelist 8 41 42 43 44 45 46 47
 
 measure
 dynamic f fade
-note 51 8; note 47 8; note 46 8; note 45 8
-note 44 8; note 43 8; note 42 8
+notelist 8 51 47 46 45 44 43 42
 
 measure
-note 41 8; note 37 8; note 36 8; note 35 8
-note 34 8; note 33 8; note 32 8
+notelist 8 41 37 36 35 34 33 32
 
 measure s-end
 dynamic p
-note 31 2.
+note 2. 31
 rest 4
 
 measure cad-start
 dynamic mf
-note 41 4
-note 44 4
-note 45 4
-note 35 4
+note 4 41
+note 4 44
+note 4 45
+note 4 35
 
 measure
-note 41 2.
+note 2. 41
 rest 4

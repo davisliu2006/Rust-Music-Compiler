@@ -1,0 +1,47 @@
+instrument violin
+
+measure start-1
+dynamic p
+notelist 2 51 47 leg
+
+measure
+notelist 2 45 45 leg
+
+measure
+notelist 2 44 43 leg
+
+measure
+notelist 2 44 45 leg
+
+measure start-5
+notelist 4 43 41 42 47 leg
+
+measure
+notelist 4 51 53 55 45 leg
+
+measure
+notelist 4 46 44 45 43 leg
+
+measure
+notelist 4 41 51 51 47 leg
+
+measure start-9
+dynamic f
+note 4 61
+dynamic mf
+note 4 51 leg
+note 2 47 leg
+
+measure
+rest 4
+note 4 46 leg
+note 2 51 leg
+
+measure
+note 2. 51 leg
+note 4 51 leg
+
+measure
+dynamic mf fade
+notelist 4 51 54 52 55 leg
+dynamic f

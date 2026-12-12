@@ -218,7 +218,7 @@ measure 1
             "\
 instrument piano
 measure 1
-    note 41 4
+    note 4 41
     rest 2
 "
         );
@@ -228,7 +228,7 @@ measure 1
             "\
 instrument violin
 measure 1
-    note 15 4
+    note 4 15
 "
         );
 
@@ -258,7 +258,7 @@ measure 1
             "main.score",
             "\
 measure 1
-    note 41 4
+    note 4 41
 "
         );
         write(&root, "piano.score", "instrument piano\nmeasure 1\nrest 4\n");
