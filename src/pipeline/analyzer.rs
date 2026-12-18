@@ -21,7 +21,7 @@ use super::analyzer_conversions::{
     beats_to_secs, dynamic_to_velocity, frac_to_beats, lerp, measure_beats, pitch_to_midi,
     resolve_modifier, KeyState
 };
-use super::instrument_params::{grace_beats, roll_beats};
+use super::instrument_params::{grace_secs, roll_secs};
 
 const DEFAULT_BPM: f64 = 120.0;
 const DEFAULT_TIME_NUM: u32 = 4;
@@ -372,7 +372,6 @@ fn analyze_measure(
                     &mut pending_grace,
                     principal_start,
                     onset_beat,
-                    meta.bpm,
                     events,
                     *level,
                     fade,
@@ -461,7 +460,6 @@ fn emit_pending_grace(
     pending: &mut Vec<PendingGrace>,
     principal_start: f64,
     onset_beat: f64,
-    bpm: f64,
     events: &mut Vec<NoteEvent>,
     level: Dynamic,
     fade: &mut Option<OpenFade>,
@@ -471,17 +469,17 @@ fn emit_pending_grace(
         return Ok(());
     }
 
-    let grace_secs = beats_to_secs(grace_beats(instrument), bpm);
+    let grace_len = grace_secs(instrument);
     let count = pending.len();
 
     for (i, grace) in pending.drain(..).enumerate() {
         let _ = grace.line;
-        let ideal_start = principal_start - grace_secs * (count - i) as f64;
+        let ideal_start = principal_start - grace_len * (count - i) as f64;
         let start = ideal_start.max(0.0);
         let end = if i + 1 == count {
             principal_start
         } else {
-            (principal_start - grace_secs * (count - i - 1) as f64).max(start)
+            (principal_start - grace_len * (count - i - 1) as f64).max(start)
         };
         let duration = (end - start).max(0.0);
         if duration <= 0.0 {
@@ -567,13 +565,8 @@ fn flush_note(
     let end_beat = note.onset_beat + note.duration_beats;
     let note_end_secs = note.start + duration;
     let roll = note.articulation == Articulation::Roll;
-    let stagger_beats = if roll {
-        roll_beats(&note.instrument)
-    } else {
-        0.0
-    };
     let stagger_secs = if roll {
-        beats_to_secs(stagger_beats, bpm)
+        roll_secs(&note.instrument)
     } else {
         0.0
     };
@@ -597,11 +590,12 @@ fn flush_note(
             continue;
         }
 
-        let onset_beat = note.onset_beat + if roll {
-            stagger_beats * i as f64
-        } else {
-            0.0
-        };
+        let onset_beat = note.onset_beat
+            + if roll {
+                stagger_secs * i as f64 * bpm / 60.0
+            } else {
+                0.0
+            };
         let index = events.len();
         events.push(NoteEvent {
             instrument: note.instrument.clone(),
@@ -960,7 +954,7 @@ mod tests {
 
     #[test]
     fn emits_gnote_before_principal() {
-        // At 60 bpm, quarter = 1s. Each grace = 32nd = 0.125s before the principal.
+        // Piano grace notes are 0.0625s each, independent of tempo.
         let linked = project(
             vec![measure(
                 "1",
@@ -1009,10 +1003,10 @@ mod tests {
         assert_eq!(first.midi, 62); // D4
         assert_eq!(second.midi, 64); // E4
         assert_eq!(principal.midi, 60); // C4
-        assert!(approx_eq_time(first.start, 0.75));
-        assert!(approx_eq_time(first.duration, 0.125));
-        assert!(approx_eq_time(second.start, 0.875));
-        assert!(approx_eq_time(second.duration, 0.125));
+        assert!(approx_eq_time(first.start, 0.875));
+        assert!(approx_eq_time(first.duration, 0.0625));
+        assert!(approx_eq_time(second.start, 0.9375));
+        assert!(approx_eq_time(second.duration, 0.0625));
         assert!(approx_eq_time(principal.start, 1.0));
         assert!(approx_eq_time(principal.duration, 1.0));
     }

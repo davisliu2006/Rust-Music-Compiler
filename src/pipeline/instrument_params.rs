@@ -5,18 +5,18 @@
 use crate::types::instrument_class::{instrument_class, InstrumentClass};
 
 /**
- * Grace note duration in beats.
+ * Grace note duration in seconds.
  */
-pub fn grace_beats(instrument: &str) -> f64 {
+pub fn grace_secs(instrument: &str) -> f64 {
     match instrument_class(instrument) {
-        Some(InstrumentClass::String) => 0.25,
-        _ => 0.125
+        Some(InstrumentClass::String) => 0.125,
+        _ => 0.0625
     }
 }
 
 /**
- * Roll stagger duration in beats.
+ * Roll stagger duration in seconds.
  */
-pub fn roll_beats(instrument: &str) -> f64 {
-    grace_beats(instrument)
+pub fn roll_secs(instrument: &str) -> f64 {
+    grace_secs(instrument)
 }

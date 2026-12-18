@@ -1,0 +1,12 @@
+{
+  "title": "Placeholder",
+  "author": "Placeholder",
+  "scores": {
+    "piano": {
+      "parts": [
+        { "id": "piano-right", "title": "" },
+        { "id": "piano-left", "title": "" }
+      ]
+    }
+  }
+}
