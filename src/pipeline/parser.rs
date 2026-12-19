@@ -72,6 +72,7 @@ fn parse_command(
         "tie" => parse_tie(line, args),
         "rest" => parse_rest(line, args),
         "dynamic" => parse_dynamic(line, args),
+        "autodynamic" => parse_autodynamic(line, args),
         "sustain" => parse_sustain(line, args),
         "repeat" => parse_repeat(line, args),
         other => Err(err(line, format!("unknown command `{other}`")))
@@ -300,6 +301,29 @@ fn parse_dynamic(line: usize, args: &[&str]) -> Result<Command, ScoreError> {
     }
 }
 
+fn parse_autodynamic(line: usize, args: &[&str]) -> Result<Command, ScoreError> {
+    const DEFAULT_PERCENT: u32 = 20;
+    match args {
+        [level] => Ok(Command::AutoDynamic {
+            level: parse_dynamic_level(line, level)?,
+            percent: DEFAULT_PERCENT
+        }),
+        [level, percent] => {
+            let percent: u32 = percent
+                .parse()
+                .map_err(|_| err(line, "autodynamic percent must be an integer 0..=100"))?;
+            if percent > 100 {
+                return Err(err(line, "autodynamic percent must be an integer 0..=100"));
+            }
+            Ok(Command::AutoDynamic {
+                level: parse_dynamic_level(line, level)?,
+                percent
+            })
+        }
+        _ => Err(err(line, "usage: autodynamic <level> [percent]"))
+    }
+}
+
 fn parse_sustain(line: usize, args: &[&str]) -> Result<Command, ScoreError> {
     match args {
         ["begin"] => Ok(Command::Sustain {
@@ -452,7 +476,7 @@ fn parse_modifier(line: usize, token: &str) -> Result<Modifier, ScoreError> {
 }
 
 fn is_articulation(token: &str) -> bool {
-    matches!(token, "default" | "stacc" | "leg" | "roll")
+    matches!(token, "default" | "stacc" | "leg" | "roll" | "acc")
 }
 
 fn parse_articulation(line: usize, token: &str) -> Result<Articulation, ScoreError> {
@@ -461,6 +485,7 @@ fn parse_articulation(line: usize, token: &str) -> Result<Articulation, ScoreErr
         "stacc" => Ok(Articulation::Staccato),
         "leg" => Ok(Articulation::Legato),
         "roll" => Ok(Articulation::Roll),
+        "acc" => Ok(Articulation::Accent),
         _ => Err(err(line, format!("invalid articulation `{token}`")))
     }
 }
@@ -855,6 +880,43 @@ measure 1
     fn rejects_invalid_measure_labels() {
         let err = parse_str("measure verse.1\n").unwrap_err();
         assert!(err.message.contains("measure label must be"));
+    }
+
+    #[test]
+    fn parses_accent() {
+        let commands = parse_str("note 4 41 acc\n").unwrap();
+        assert_eq!(
+            commands[0].command,
+            note(
+                vec![pitch(4, 1, None)],
+                frac(4, false),
+                Articulation::Accent
+            )
+        );
+    }
+
+    #[test]
+    fn parses_autodynamic() {
+        assert_eq!(
+            parse_str("autodynamic mf 15\n").unwrap(),
+            vec![spanned(
+                1,
+                Command::AutoDynamic {
+                    level: Dynamic::Mf,
+                    percent: 15
+                }
+            )]
+        );
+        assert_eq!(
+            parse_str("autodynamic mf\n").unwrap(),
+            vec![spanned(
+                1,
+                Command::AutoDynamic {
+                    level: Dynamic::Mf,
+                    percent: 20
+                }
+            )]
+        );
     }
 
     #[test]

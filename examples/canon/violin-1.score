@@ -1,7 +1,7 @@
 instrument violin
 
 measure start-1
-dynamic mp
+autodynamic mp
 notelist 2 53 52 leg
 
 measure
@@ -28,29 +28,37 @@ notelist 8 46 45 44 43 42 44 43 42 leg
 
 measure start-9
 dynamic f fade
-note 8 55
+note 8 55 acc
 notelist 16 53 54 leg
-note 8 55
-notelist 16 53 54 55 45 46 47 51 52 53 54 leg
+note 8 55 acc
+notelist 16 53 54 leg
+note 16 55 acc
+notelist 16 45 46 47 51 52 53 54 leg
 
 measure
-dynamic mf
-note 8 53
+autodynamic mf
+note 8 53 acc
 notelist 16 51 52 leg
-note 8 53
-notelist 16 43 44 45 46 45 44 45 43 44 45 leg
+note 8 53 acc
+notelist 16 43 44 leg
+note 16 45 acc
+notelist 16 46 45 44 45 43 44 45 leg
 
 measure
 dynamic mf fade
-note 8 44
+note 8 44 acc
 notelist 16 46 45 leg
-note 8 44
-notelist 16 43 42 43 42 41 42 43 44 45 46 leg
+note 8 44 acc
+notelist 16 43 42 leg
+note 16 43 acc
+notelist 16 42 41 42 43 44 45 46 leg
 
 measure
 dynamic f fade
-note 8 44
+note 8 44 acc
 notelist 16 46 45 leg
-note 8 46
-notelist 16 47 51 45 46 47 51 52 53 54 55 leg
-dynamic ff
+note 8 46 acc
+notelist 16 47 51 leg
+note 16 45 acc
+notelist 16 46 47 51 52 53 54 55 leg
+autodynamic ff

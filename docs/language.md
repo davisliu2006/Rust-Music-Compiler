@@ -38,7 +38,7 @@
 
 **Dynamic:** Represents the velocity a note is played at. May be `pp`, `p`, `mp`, `mf`, `f`, or `ff`.
 
-**Articulation:** May be `default`, `stacc` (staccato), `leg` (legato), or `roll` (rolled chord). Uses `default` when unspecified.
+**Articulation:** May be `default`, `stacc` (staccato), `leg` (legato), `roll` (rolled chord), or `acc` (accent). Uses `default` when unspecified.
 
 ## Commands
 
@@ -116,6 +116,11 @@ The following commands can only be used in instrument parts.
 
 - Sets the dynamic to `d` and optionally fades into the next dynamic command.
 - `fade` cannot be used on the last dynamic command.
+
+#### `autodynamic <d: Dynamic> <percent?: int>`
+
+- Sets the written dynamic to `d` and applies approximate dynamic changes to the following region based on pitch. Maps the lowest and highest pitches to ±`<percent>`% change (default `20`).
+- Ends an open `fade`. Ends at the next `dynamic` or `autodynamic` command.
 
 #### `sustain begin`
 

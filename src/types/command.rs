@@ -12,7 +12,7 @@ pub enum Mode {Major, Minor}
 pub enum Modifier {Nat, Sharp, Flat}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Articulation {Default, Staccato, Legato, Roll}
+pub enum Articulation {Default, Staccato, Legato, Roll, Accent}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dynamic {Pp, P, Mp, Mf, F, Ff}
@@ -86,6 +86,11 @@ pub enum Command {
         level: Dynamic,
         fade: bool
     },
+    /** Register-mapped velocity around `level` by ±`percent`. */
+    AutoDynamic {
+        level: Dynamic,
+        percent: u32
+    },
     Sustain {
         action: SustainAction
     },
@@ -110,6 +115,7 @@ impl Command {
             Command::Tie { .. } => "tie",
             Command::Rest { .. } => "rest",
             Command::Dynamic { .. } => "dynamic",
+            Command::AutoDynamic { .. } => "autodynamic",
             Command::Sustain { .. } => "sustain",
             Command::Repeat { .. } => "repeat"
         }

@@ -416,6 +416,12 @@ fn convert_measure_events(
                     PendingDynamic::Mark(*next)
                 });
             }
+            Command::AutoDynamic { level: next, .. } => {
+                if let Some(open) = dynamics.open.take() {
+                    patch_hairpin(prior, &mut events, measure_idx, open, *next);
+                }
+                dynamics.pending = Some(PendingDynamic::Mark(*next));
+            }
             Command::Sustain { .. } => {}
             // Audio-only for now: ferraus LilyPond export does not emit `\grace`.
             Command::Gnote { .. } => {}
@@ -560,6 +566,7 @@ fn notes_event(
         Articulation::Default => {}
         Articulation::Staccato => event.articulations.push("staccato".into()),
         Articulation::Legato => event.articulations.push("legato".into()),
+        Articulation::Accent => event.articulations.push("accent".into()),
         Articulation::Roll if pitches.len() > 1 => {
             event.articulations.push("arpeggio".into());
         }

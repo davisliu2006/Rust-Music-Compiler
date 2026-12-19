@@ -120,6 +120,7 @@ fn validate_main(path: &Path, commands: &[SpannedCommand]) -> Result<(), ScoreEr
             | Command::Rest { .. }
             | Command::Tie { .. }
             | Command::Dynamic { .. }
+            | Command::AutoDynamic { .. }
             | Command::Sustain { .. } => {
                 return Err(ScoreError::new(
                     Some(path),

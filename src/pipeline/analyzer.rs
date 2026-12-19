@@ -158,6 +158,7 @@ fn analyze_part(
     let mut events = Vec::new();
     let mut level = Dynamic::Mf;
     let mut fade: Option<OpenFade> = None;
+    let mut auto: Option<OpenAuto> = None;
     let mut pedal = PedalTracker::default();
     let mut last_dynamic_line: Option<usize> = None;
 
@@ -171,6 +172,7 @@ fn analyze_part(
             &mut events,
             &mut level,
             &mut fade,
+            &mut auto,
             &mut pedal,
             &mut last_dynamic_line
         )?;
@@ -183,6 +185,10 @@ fn analyze_part(
             "`dynamic` with `fade` cannot be the last dynamic command"
         ));
     }
+    if let Some(open_auto) = auto.take() {
+        apply_autodynamic(&mut events, &open_auto);
+    }
+    apply_accent(&mut events);
 
     let piece_end = timeline
         .last()
@@ -204,6 +210,18 @@ struct OpenFade {
     from: Dynamic,
     /** Notes emitted during the fade. */
     notes: Vec<FadeNoteRef>
+}
+
+struct AutoNoteRef {
+    index: usize,
+    midi: u8
+}
+
+struct OpenAuto {
+    level: Dynamic,
+    percent: u32,
+    /** Notes emitted during the autodynamic region. */
+    notes: Vec<AutoNoteRef>
 }
 
 struct PedalNote {
@@ -281,6 +299,7 @@ fn analyze_measure(
     events: &mut Vec<NoteEvent>,
     level: &mut Dynamic,
     fade: &mut Option<OpenFade>,
+    auto: &mut Option<OpenAuto>,
     pedal: &mut PedalTracker,
     last_dynamic_line: &mut Option<usize>
 ) -> Result<(), ScoreError> {
@@ -299,7 +318,7 @@ fn analyze_measure(
                 fade: is_fade
             } => {
                 require_no_pending_grace(path, &pending_grace)?;
-                flush_note(open.take(), events, *level, fade, pedal, meta.bpm)?;
+                flush_note(open.take(), events, *level, fade, auto, pedal, meta.bpm)?;
                 *last_dynamic_line = Some(spanned.line);
 
                 if let Some(open_fade) = fade.take() {
@@ -309,6 +328,9 @@ fn analyze_measure(
                         meta.start_beat + beat,
                         *next
                     );
+                }
+                if let Some(open_auto) = auto.take() {
+                    apply_autodynamic(events, &open_auto);
                 }
 
                 *level = *next;
@@ -320,15 +342,42 @@ fn analyze_measure(
                     });
                 }
             }
+            Command::AutoDynamic {
+                level: next,
+                percent
+            } => {
+                require_no_pending_grace(path, &pending_grace)?;
+                flush_note(open.take(), events, *level, fade, auto, pedal, meta.bpm)?;
+                *last_dynamic_line = Some(spanned.line);
+
+                if let Some(open_fade) = fade.take() {
+                    apply_fade(
+                        events,
+                        &open_fade,
+                        meta.start_beat + beat,
+                        *next
+                    );
+                }
+                if let Some(open_auto) = auto.take() {
+                    apply_autodynamic(events, &open_auto);
+                }
+
+                *level = *next;
+                *auto = Some(OpenAuto {
+                    level: *next,
+                    percent: *percent,
+                    notes: Vec::new()
+                });
+            }
             Command::Sustain { action } => {
                 require_no_pending_grace(path, &pending_grace)?;
-                flush_note(open.take(), events, *level, fade, pedal, meta.bpm)?;
+                flush_note(open.take(), events, *level, fade, auto, pedal, meta.bpm)?;
                 let at_secs = meta.start_secs + beats_to_secs(beat, meta.bpm);
                 pedal.apply(*action, events, at_secs);
             }
             Command::Rest { dur } => {
                 require_no_pending_grace(path, &pending_grace)?;
-                flush_note(open.take(), events, *level, fade, pedal, meta.bpm)?;
+                flush_note(open.take(), events, *level, fade, auto, pedal, meta.bpm)?;
                 beat += frac_to_beats(*dur);
             }
             Command::Tie { dur } => {
@@ -363,7 +412,7 @@ fn analyze_measure(
                 dur,
                 articulation
             } => {
-                flush_note(open.take(), events, *level, fade, pedal, meta.bpm)?;
+                flush_note(open.take(), events, *level, fade, auto, pedal, meta.bpm)?;
 
                 let principal_start = meta.start_secs + beats_to_secs(beat, meta.bpm);
                 let onset_beat = meta.start_beat + beat;
@@ -375,6 +424,7 @@ fn analyze_measure(
                     events,
                     *level,
                     fade,
+                    auto,
                     pedal
                 )?;
 
@@ -419,7 +469,7 @@ fn analyze_measure(
     }
 
     require_no_pending_grace(path, &pending_grace)?;
-    flush_note(open.take(), events, *level, fade, pedal, meta.bpm)?;
+    flush_note(open.take(), events, *level, fade, auto, pedal, meta.bpm)?;
 
     if (beat - meta.beats).abs() > 1e-9 {
         return Err(analyze_err(
@@ -463,6 +513,7 @@ fn emit_pending_grace(
     events: &mut Vec<NoteEvent>,
     level: Dynamic,
     fade: &mut Option<OpenFade>,
+    auto: &mut Option<OpenAuto>,
     pedal: &mut PedalTracker
 ) -> Result<(), ScoreError> {
     if pending.is_empty() {
@@ -518,6 +569,11 @@ fn emit_pending_grace(
                 onset_beat,
                 end_beat: onset_beat
             });
+        } else if let Some(open_auto) = auto.as_mut() {
+            open_auto.notes.push(AutoNoteRef {
+                index,
+                midi: grace.midi
+            });
         }
     }
 
@@ -554,6 +610,7 @@ fn flush_note(
     events: &mut Vec<NoteEvent>,
     level: Dynamic,
     fade: &mut Option<OpenFade>,
+    auto: &mut Option<OpenAuto>,
     pedal: &mut PedalTracker,
     bpm: f64
 ) -> Result<(), ScoreError> {
@@ -616,6 +673,11 @@ fn flush_note(
                 index,
                 onset_beat,
                 end_beat
+            });
+        } else if let Some(open_auto) = auto.as_mut() {
+            open_auto.notes.push(AutoNoteRef {
+                index,
+                midi: voice.midi
             });
         }
 
@@ -680,6 +742,49 @@ fn apply_fade(events: &mut [NoteEvent], fade: &OpenFade, end_beat: f64, to: Dyna
         let end_t = ((note.end_beat - fade.start_beat) / span).clamp(0.0, 1.0);
         event.velocity_start = lerp(v0, v1, start_t);
         event.velocity_end = lerp(v0, v1, end_t);
+    }
+}
+
+const ACCENT_VELOCITY_SCALE: f64 = 1.2;
+
+/**
+ * Boost accent note velocities after fade/autodynamic resolve.
+ */
+fn apply_accent(events: &mut [NoteEvent]) {
+    for event in events {
+        if event.articulation == Articulation::Accent {
+            event.velocity_start =
+                (event.velocity_start * ACCENT_VELOCITY_SCALE).clamp(0.0, 1.0);
+            event.velocity_end = (event.velocity_end * ACCENT_VELOCITY_SCALE).clamp(0.0, 1.0);
+        }
+    }
+}
+
+/**
+ * Applies pitch-based ±percent velocity across an autodynamic region.
+ */
+fn apply_autodynamic(events: &mut [NoteEvent], auto: &OpenAuto) {
+    if auto.notes.is_empty() {
+        return;
+    }
+
+    let min_midi = auto.notes.iter().map(|n| n.midi).min().unwrap();
+    let max_midi = auto.notes.iter().map(|n| n.midi).max().unwrap();
+    let center = dynamic_to_velocity(auto.level);
+    let delta = center * f64::from(auto.percent)/100.0;
+    let lo = center - delta;
+    let hi = center + delta;
+
+    for note in &auto.notes {
+        let t = if max_midi == min_midi {
+            0.5
+        } else {
+            f64::from(note.midi-min_midi) / f64::from(max_midi-min_midi)
+        };
+        let velocity = lerp(lo, hi, t).clamp(0.0, 1.0);
+        let event = &mut events[note.index];
+        event.velocity_start = velocity;
+        event.velocity_end = velocity;
     }
 }
 
@@ -1009,6 +1114,128 @@ mod tests {
         assert!(approx_eq_time(second.duration, 0.0625));
         assert!(approx_eq_time(principal.start, 1.0));
         assert!(approx_eq_time(principal.duration, 1.0));
+    }
+
+    #[test]
+    fn applies_accent_velocity_boost() {
+        // mf = 0.65, accent +20% = 0.78
+        let linked = project(
+            vec![measure(
+                "1",
+                1,
+                vec![
+                    spanned(2, Command::Tempo { bpm: 60.0 }),
+                    spanned(3, Command::Time { num: 4, denom: 4 }),
+                    spanned(
+                        4,
+                        Command::Key {
+                            tonic: KeyLetter::C,
+                            modifier: None,
+                            mode: Mode::Major
+                        }
+                    )
+                ]
+            )],
+            vec![part(
+                "piano",
+                vec![measure(
+                    "1",
+                    2,
+                    vec![
+                        spanned(
+                            3,
+                            Command::Dynamic {
+                                level: Dynamic::Mf,
+                                fade: false
+                            }
+                        ),
+                        spanned(
+                            4,
+                            note(
+                                vec![pitch(4, 1, None)],
+                                frac(4, false),
+                                Articulation::Accent
+                            )
+                        ),
+                        spanned(5, rest(frac(2, true)))
+                    ]
+                )]
+            )]
+        );
+        let events = analyze(linked).unwrap();
+        assert_eq!(events.events.len(), 1);
+        assert!(approx_eq_time(events.events[0].velocity_start, 0.78));
+        assert!(approx_eq_time(events.events[0].velocity_end, 0.78));
+    }
+
+    #[test]
+    fn applies_autodynamic_by_register() {
+        // mf = 0.65; ±20% → low 0.52, high 0.78
+        let linked = project(
+            vec![measure(
+                "1",
+                1,
+                vec![
+                    spanned(2, Command::Tempo { bpm: 60.0 }),
+                    spanned(3, Command::Time { num: 4, denom: 4 }),
+                    spanned(
+                        4,
+                        Command::Key {
+                            tonic: KeyLetter::C,
+                            modifier: None,
+                            mode: Mode::Major
+                        }
+                    )
+                ]
+            )],
+            vec![part(
+                "piano",
+                vec![measure(
+                    "1",
+                    2,
+                    vec![
+                        spanned(
+                            3,
+                            Command::AutoDynamic {
+                                level: Dynamic::Mf,
+                                percent: 20
+                            }
+                        ),
+                        spanned(
+                            4,
+                            note(
+                                vec![pitch(4, 1, None)],
+                                frac(4, false),
+                                Articulation::Default
+                            )
+                        ),
+                        spanned(
+                            5,
+                            note(
+                                vec![pitch(5, 1, None)],
+                                frac(4, false),
+                                Articulation::Default
+                            )
+                        ),
+                        spanned(6, rest(frac(2, false)))
+                    ]
+                )]
+            )]
+        );
+        let events = analyze(linked).unwrap();
+        assert_eq!(events.events.len(), 2);
+        assert_eq!(events.events[0].midi, 60);
+        assert_eq!(events.events[1].midi, 72);
+        assert!(approx_eq_time(events.events[0].velocity_start, 0.52));
+        assert!(approx_eq_time(events.events[1].velocity_start, 0.78));
+        assert_eq!(
+            events.events[0].velocity_start,
+            events.events[0].velocity_end
+        );
+        assert_eq!(
+            events.events[1].velocity_start,
+            events.events[1].velocity_end
+        );
     }
 
     #[test]

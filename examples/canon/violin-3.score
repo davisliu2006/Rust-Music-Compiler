@@ -1,7 +1,7 @@
 instrument violin
 
 measure start-1
-dynamic p
+autodynamic p
 notelist 2 45 45 leg
 
 measure
@@ -26,6 +26,7 @@ measure
 notelist 4 44 46 45 44 leg
 
 measure start-9
+autodynamic mp
 notelist 4 43 43 leg
 note 2 42 leg
 
@@ -40,4 +41,4 @@ notelist 2 46 45 leg
 
 measure
 notelist 2 46 47 leg
-dynamic f
+autodynamic f
